@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Sinte Studio
+GenericName=Estudio musical
+Comment=Toca en vivo, graba y exporta canciones con Sinte y Sinte Drums
+Exec=@BINDIR@/sinte-studio
+Icon=sinte-studio
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=Sinte;Studio;Recorder;Song;MIDI;
+StartupWMClass=sinte-studio

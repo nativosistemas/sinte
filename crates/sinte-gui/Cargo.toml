@@ -1,0 +1,27 @@
+[package]
+name = "sinte-gui"
+description = "Interfaz gráfica (egui) del sintetizador Sinte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["standalone"]
+# Ventana propia con `eframe` (binario `sinte`). El plugin (spec 008) lo desactiva: su
+# ventana la pone el DAW.
+standalone = ["dep:eframe"]
+
+[dependencies]
+sinte-core.workspace = true
+sinte-preset.workspace = true
+egui.workspace = true
+eframe = { workspace = true, optional = true }
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

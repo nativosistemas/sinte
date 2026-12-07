@@ -1,0 +1,9 @@
+/target
+/dist
+*.wav
+!crates/**/fixtures/*.wav
+*.profraw
+lcov.info
+.claude/settings.local.json
+.env
+.env.*

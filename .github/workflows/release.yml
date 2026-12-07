@@ -1,0 +1,74 @@
+# Release: un paquete por plataforma (Sinte-<versión>-<sistema>-<arquitectura>, con los tres
+# programas y los plugins CLAP + VST3) + SBOM CycloneDX + SHA256SUMS + attestation de procedencia.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # Ubuntu 22.04 (glibc 2.35): el binario de Linux funciona también en distribuciones algo antiguas.
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, package: linux }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, package: windows }
+          - { os: macos-latest, target: aarch64-apple-darwin, package: macos }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with: { toolchain: "1.99.1", targets: "${{ matrix.target }}" }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev
+      - run: cargo build --release --locked -p sinte-app --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p sinte-plugin --target ${{ matrix.target }}
+      - name: Versión del tag = versión de Cargo.toml
+        shell: bash
+        run: |
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "el tag $GITHUB_REF_NAME no coincide con la versión $version de Cargo.toml" >&2
+            exit 1
+          fi
+      # Sinte-<versión>-<sistema>-<arquitectura>: una carpeta por programa, plugins, LEEME y licencias.
+      - name: Paquete para usuarios
+        shell: bash
+        run: |
+          archive="$(scripts/package.sh ${{ matrix.package }} target/${{ matrix.target }}/release dist)"
+          echo "paquete: $archive"
+          rm -rf dist/Sinte-*/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "bin-${{ matrix.target }}", path: dist/* }
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write       # crear la release
+      id-token: write       # attestation (OIDC)
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: dist, merge-multiple: true }
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with: { toolchain: "1.99.1" }
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with: { tool: cargo-cyclonedx }
+      - name: SBOM CycloneDX
+        run: cargo cyclonedx --format json --all && find . -name '*.cdx.json' -not -path './dist/*' -exec cp {} dist/ \;
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with: { subject-path: "dist/Sinte-*" }
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with: { files: "dist/*" }

@@ -1,0 +1,27 @@
+[package]
+name = "sinte-core"
+description = "Motor DSP puro (sin E/S) del sintetizador Sinte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rtrb.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "engine"
+harness = false
+
+[[bench]]
+name = "drums"
+harness = false
+
+[lints]
+workspace = true

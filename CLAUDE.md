@@ -1,0 +1,37 @@
+# Guía para agentes (Claude Code)
+
+Este repositorio sigue **Spec-Driven Development** con Spec Kit. Antes de escribir código:
+
+1. Lee `.specify/memory/constitution.md`: sus principios son **no negociables**.
+2. Lee la feature activa (`.specify/feature.json` → `specs/NNN-*/`): `spec.md`, `plan.md`,
+   `data-model.md`, `contracts/` y `tasks.md`.
+3. Trabaja tarea a tarea de `tasks.md`, en orden, con TDD (test rojo → verde → refactor) y marca `[x]`.
+
+## Decisiones que NO puedes improvisar
+
+Están fijadas en `plan.md` → "Decisiones de bajo nivel". En particular:
+
+- Muestras `f32`; fase `u32` Q0.32; frecuencia en `f64`; casts solo en `phase.rs`/`param_store.rs`.
+- Callback de audio: sin alloc, locks, logs, E/S ni `unwrap`/`expect`/indexado sin comprobar.
+- GUI/MIDI → audio solo por `ParamStore` (atómicos) y colas `rtrb` (una por productor).
+- Dependencias: `sinte-core` no depende de E/S, audio ni GUI. Nueva dependencia ⇒ justificar en `research.md`.
+- GUI (Principio IX): colores y tamaños solo desde `theme.rs`, posiciones solo desde `layout.rs`,
+  controles solo de `widgets/`; todo control nuevo se añade al `hit_rects()` de su módulo.
+- Plugin (spec 008): `sinte-plugin` no escribe `unsafe` (solo las macros de exportación); todo lo que
+  llega del DAW se sanea en `params.rs`; `process` cumple las mismas reglas que el callback de audio.
+- Cualquier cambio de estas reglas requiere enmendar la constitución o crear una nueva spec.
+
+## Comandos
+
+```bash
+make fmt lint test        # obligatorio antes de dar una tarea por terminada
+make cov deny audit       # gates de CI
+cargo run -p sinte-app -- render --note 69 out.wav   # validación headless
+make plugin               # bundles CLAP + VST3 en target/plugins
+```
+
+## Estilo
+
+- Código e identificadores en inglés; documentación y mensajes al usuario en español.
+- Constantes con unidad en el nombre (`DECLICK_RELEASE_MS`) en `sinte-core/src/constants.rs`.
+- Eventos de log con nombre estable según `contracts/logging-events.md`.

@@ -1,0 +1,55 @@
+SINTE @VERSION@ para Linux (x86_64)
+=================================
+
+Este paquete trae tres programas y un plugin:
+
+  Sinte Osc     bin/sinte-osc      Sintetizador de un oscilador: filtro, LFO, efectos
+                                   y presets. Se toca con el teclado del ordenador o MIDI.
+  Sinte Drums   bin/sinte-drums    Caja de ritmos de síntesis con secuenciador de 16 pasos.
+  Sinte Studio  bin/sinte-studio   Estudio: toca en vivo pistas de Sinte y Sinte Drums,
+                                   grábalas y exporta la canción a WAV.
+  Plugins       plugins/           Sinte.clap y Sinte.vst3, para usar «Sinte» y
+                                   «Sinte Drums» dentro de un DAW (Bitwig, Reaper...).
+
+
+INSTALAR
+--------
+
+  ./install.sh
+
+Copia los programas a ~/.local/bin, añade Sinte Osc, Sinte Drums y Sinte Studio al
+menú de aplicaciones (cada uno con su icono) y copia los plugins a ~/.clap y ~/.vst3.
+No necesita sudo. Con --no-plugins instala solo los programas.
+
+Para desinstalar: ./uninstall.sh
+
+También puedes usarlos sin instalar nada: ./bin/sinte-osc
+
+
+REQUISITOS
+----------
+
+Linux de 64 bits con glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o
+más nuevos), escritorio X11 o Wayland con OpenGL y audio ALSA (PipeWire y PulseAudio
+lo ofrecen). Si un programa no arranca por una biblioteca que falta:
+
+  Ubuntu / Debian:  sudo apt install libasound2 libxkbcommon0 libgl1
+  Fedora:           sudo dnf install alsa-lib libxkbcommon mesa-libGL
+
+
+DÓNDE SE GUARDAN TUS COSAS
+--------------------------
+
+Presets, kits y proyectos: ~/.config/sinte/presets (no se borran al desinstalar).
+
+
+AYUDA EN LA TERMINAL
+--------------------
+
+  sinte-osc --help         sinte-osc render --note 69 la4.wav
+  sinte-drums --help       sinte-drums render --preset "808 Basic" --bars 4 ritmo.wav
+  sinte-studio --help
+
+Comprobar la descarga: sha256sum -c SHA256SUMS (dentro de esta carpeta).
+
+Licencia: MIT o Apache-2.0, a tu elección (LICENSE-MIT, LICENSE-APACHE).

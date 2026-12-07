@@ -1,0 +1,152 @@
+//! Fase en punto fijo Q0.32 (Principio II).
+//!
+//! Un ciclo completo corresponde a 2³²; el desborde de `wrapping_add` implementa la vuelta de ciclo.
+
+/// 2³² como `f64`.
+const PHASE_SCALE: f64 = 4_294_967_296.0;
+/// 2⁻²⁴: convierte los 24 bits altos de la fase a `[0, 1)`.
+const UNIT_SCALE_24: f32 = 1.0 / 16_777_216.0;
+
+/// Fase Q0.32.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Phase(pub u32);
+
+impl Phase {
+    /// Avanza la fase `increment` unidades con vuelta de ciclo.
+    #[must_use]
+    pub const fn advanced(self, increment: u32) -> Self {
+        Self(self.0.wrapping_add(increment))
+    }
+
+    /// Suma un desfase con vuelta de ciclo.
+    #[must_use]
+    pub const fn offset(self, offset: u32) -> Self {
+        Self(self.0.wrapping_add(offset))
+    }
+
+    /// Fase normalizada en `[0, 1)`. Usa los 24 bits altos (exactos en la mantisa de `f32`),
+    /// por lo que el resultado nunca es `1.0`.
+    pub fn to_unit(self) -> f32 {
+        // Conversión exacta: el valor cabe en 24 bits.
+        #[allow(clippy::cast_precision_loss)]
+        let high = (self.0 >> 8) as f32;
+        high * UNIT_SCALE_24
+    }
+}
+
+/// Convierte una fracción de ciclo a unidades Q0.32. La parte entera se descarta
+/// (1.0 ciclo ≡ 0). Valores no finitos devuelven 0.
+pub fn cycles_to_phase(cycles: f32) -> u32 {
+    if !cycles.is_finite() {
+        return 0;
+    }
+    let frac = f64::from(cycles).rem_euclid(1.0);
+    // frac ∈ [0, 1) ⇒ frac·2³² ∈ [0, 2³²); el `min` protege del redondeo al borde.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let units = (frac * PHASE_SCALE).round().min(PHASE_SCALE - 1.0) as u32;
+    units
+}
+
+/// Incremento de fase por muestra para `frequency_hz` a `sample_rate_hz` (único cast auditado
+/// de frecuencia a Q0.32). La frecuencia debe estar ya saturada por debajo de Nyquist.
+pub fn increment_for(frequency_hz: f64, sample_rate_hz: f64) -> u32 {
+    if !(frequency_hz.is_finite() && sample_rate_hz.is_finite()) || sample_rate_hz <= 0.0 {
+        return 0;
+    }
+    let ratio = (frequency_hz / sample_rate_hz).clamp(0.0, 0.5);
+    // ratio ∈ [0, 0.5] ⇒ resultado ∈ [0, 2³¹].
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let inc = (ratio * PHASE_SCALE).round() as u32;
+    inc
+}
+
+/// Incremento `base` multiplicado por `ratio` (barridos de tono de la caja de ritmos, spec
+/// 009): sin división por muestra. Satura a medio ciclo (Nyquist); `ratio` no finito o
+/// negativo da 0.
+pub fn scale_increment(base: u32, ratio: f32) -> u32 {
+    if !(ratio.is_finite() && ratio > 0.0) {
+        return 0;
+    }
+    let scaled = (f64::from(base) * f64::from(ratio))
+        .round()
+        .min(PHASE_SCALE / 2.0);
+    // `scaled ∈ [0, 2³¹]`.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let scaled = scaled as u32;
+    scaled
+}
+
+/// Incremento normalizado (`[0, 0.5]`) a partir de un incremento Q0.32, para `PolyBLEP`.
+pub fn increment_to_unit(increment: u32) -> f32 {
+    #[allow(clippy::cast_possible_truncation)]
+    let dt = (f64::from(increment) / PHASE_SCALE) as f32;
+    dt
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wraps_around_at_full_cycle() {
+        let p = Phase(u32::MAX).advanced(1);
+        assert_eq!(p, Phase(0));
+    }
+
+    #[test]
+    fn to_unit_is_in_half_open_range() {
+        assert_eq!(Phase(0).to_unit(), 0.0);
+        assert!(Phase(u32::MAX).to_unit() < 1.0);
+        assert!((Phase(1 << 31).to_unit() - 0.5).abs() < 1e-7);
+    }
+
+    #[test]
+    fn cycles_to_phase_handles_bounds() {
+        assert_eq!(cycles_to_phase(0.0), 0);
+        assert_eq!(cycles_to_phase(0.5), 1 << 31);
+        assert_eq!(cycles_to_phase(1.0), 0);
+        assert_eq!(cycles_to_phase(-0.25), 3 << 30);
+        assert_eq!(cycles_to_phase(f32::NAN), 0);
+    }
+
+    #[test]
+    fn increment_matches_frequency() {
+        let inc = increment_for(480.0, 48_000.0);
+        // 480/48000 = 0.01 ciclos por muestra.
+        let expected = (0.01 * PHASE_SCALE).round();
+        assert!((f64::from(inc) - expected).abs() <= 1.0);
+        assert!((increment_to_unit(inc) - 0.01).abs() < 1e-6);
+    }
+
+    #[test]
+    fn increment_is_safe_for_invalid_input() {
+        assert_eq!(increment_for(f64::NAN, 48_000.0), 0);
+        assert_eq!(increment_for(100.0, 0.0), 0);
+        assert_eq!(increment_for(1e9, 48_000.0), 1 << 31);
+    }
+
+    #[test]
+    fn one_cycle_returns_to_start() {
+        let inc = increment_for(1_000.0, 48_000.0);
+        let mut p = Phase(0);
+        for _ in 0..48 {
+            p = p.advanced(inc);
+        }
+        // Tras 48 muestras a 1 kHz/48 kHz se completa un ciclo (error de redondeo mínimo).
+        let err = p.0.min(p.0.wrapping_neg());
+        assert!(err < 64, "error de fase {err}");
+    }
+
+    #[test]
+    fn scaled_increments_saturate_at_nyquist() {
+        let base = increment_for(100.0, 48_000.0);
+        let doubled = scale_increment(base, 2.0);
+        assert!(
+            doubled.abs_diff(increment_for(200.0, 48_000.0)) <= 1,
+            "redondeo de 1 LSB"
+        );
+        assert_eq!(scale_increment(base, 1e9), 1 << 31);
+        assert_eq!(scale_increment(base, f32::NAN), 0);
+        assert_eq!(scale_increment(base, -1.0), 0);
+    }
+}

@@ -1,0 +1,80 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/sinte-core",
+    "crates/sinte-preset",
+    "crates/sinte-audio",
+    "crates/sinte-gui",
+    "crates/sinte-app",
+    "crates/sinte-plugin",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nativosistemas/sinte"
+publish = false
+
+[workspace.dependencies]
+sinte-core = { path = "crates/sinte-core" }
+sinte-audio = { path = "crates/sinte-audio" }
+sinte-gui = { path = "crates/sinte-gui", default-features = false }
+sinte-preset = { path = "crates/sinte-preset" }
+anyhow = "1.0.104"
+assert_cmd = "2.2.2"
+clack-extensions = "0.2.0"
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-plugin = "0.2.0"
+clap-wrapper = { version = "0.3.1", default-features = false, features = ["vst3", "parallel"] }
+clap = { version = "4.6.7", features = ["derive"] }
+cpal = "0.18.2"
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+# `default_fonts` explícito: el plugin usa egui sin `eframe`, que era quien lo activaba.
+egui = { version = "0.37.0", features = ["default_fonts"] }
+egui-baseview = "0.9.0"
+# Solo build.rs de sinte-app: incrusta icono y VERSIONINFO en los `.exe` de Windows.
+embed-resource = "3.0.12"
+hound = "3.5.1"
+midir = "0.11.1"
+predicates = { version = "3", default-features = false }
+proptest = "1.12.0"
+rtrb = "0.4.1"
+serde_json = "1"
+tempfile = "3"
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json", "fmt"] }
+
+# Principios III y VII de la constitución: aplicados a todos los crates.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+float_cmp = "warn"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+overflow-checks = false
+# Sin información de depuración en los binarios publicados (más pequeños y sin rutas del
+# equipo de compilación); los nombres de símbolo se conservan para los backtraces.
+strip = "debuginfo"
+
+[profile.dev.package."*"]
+opt-level = 2

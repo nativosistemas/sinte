@@ -1,0 +1,54 @@
+[package]
+name = "sinte-plugin"
+description = "Sinte como plugin de instrumento CLAP y VST3 para usarlo dentro de un DAW (spec 008)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# `cdylib`: la biblioteca que carga el DAW. `rlib`: para los tests de integración.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["vst3"]
+# Exporta también los símbolos VST3 (compila `clap-wrapper` en C++: requiere un compilador C++).
+vst3 = ["dep:clap-wrapper"]
+
+[dependencies]
+sinte-core.workspace = true
+sinte-preset.workspace = true
+sinte-gui = { workspace = true, default-features = false }
+clack-plugin.workspace = true
+clack-extensions = { workspace = true, features = ["audio-ports", "note-ports", "params", "state", "gui", "raw-window-handle_06", "clack-plugin"] }
+clap-wrapper = { workspace = true, optional = true }
+egui.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+egui-baseview.workspace = true
+
+[dev-dependencies]
+clack-host.workspace = true
+clack-extensions = { workspace = true, features = ["clack-host"] }
+
+# Mismos lints que el workspace salvo `unsafe_code`: `deny` en lugar de `forbid`, porque las
+# macros que exportan los símbolos C del plugin llevan su propio `allow` (Constitución,
+# Principio III, excepción v1.2.0). Mantener sincronizado con `[workspace.lints]`.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+float_cmp = "warn"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"

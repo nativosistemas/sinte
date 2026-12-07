@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Sinte Drums
+GenericName=Caja de ritmos
+Comment=Caja de ritmos de síntesis con secuenciador de 16 pasos
+Exec=@BINDIR@/sinte-drums
+Icon=sinte-drums
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=Sinte;Drum Machine;Drums;Sequencer;Beat;MIDI;
+StartupWMClass=sinte-drums

@@ -1,0 +1,48 @@
+[package]
+name = "sinte-app"
+description = "Binarios `sinte-osc`, `sinte-drums` y `sinte-studio`: raíz de composición, CLI, logging y render offline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# `cargo run -p sinte-app` sigue abriendo Sinte; la caja: `--bin sinte-drums` (spec 009).
+default-run = "sinte-osc"
+# Icono y datos de versión de cada `.exe` en Windows (ver build.rs).
+build = "build.rs"
+
+[[bin]]
+name = "sinte-osc"
+path = "src/main.rs"
+
+[[bin]]
+name = "sinte-drums"
+path = "src/bin/sinte-drums.rs"
+
+[[bin]]
+name = "sinte-studio"
+path = "src/bin/sinte-studio.rs"
+
+[dependencies]
+sinte-core.workspace = true
+sinte-preset.workspace = true
+sinte-audio.workspace = true
+sinte-gui = { workspace = true, features = ["standalone"] }
+anyhow.workspace = true
+clap.workspace = true
+hound.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+assert_cmd.workspace = true
+serde_json.workspace = true
+predicates.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true

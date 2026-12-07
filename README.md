@@ -1,0 +1,269 @@
+# Sinte
+
+Tres programas de música escritos en Rust, más un plugin para DAW:
+
+| Programa | Binario | Qué es |
+|----------|---------|--------|
+| **Sinte Osc** | `sinte-osc` | Sintetizador de un oscilador: filtro, LFO, efectos y presets |
+| **Sinte Drums** | `sinte-drums` | Caja de ritmos de síntesis con secuenciador de 16 pasos |
+| **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte y Sinte Drums, grábalas y exporta a WAV |
+| **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte» y «Sinte Drums» dentro de un DAW |
+
+## Descargar
+
+En [Releases](../../releases) hay un paquete por sistema, con los tres programas (cada uno con su
+icono), los plugins y un `LEEME.txt` con las instrucciones:
+
+| Archivo | Sistema |
+|---------|---------|
+| `Sinte-X.Y.Z-Windows-x64.zip` | Windows 10/11: una carpeta por programa, sin instalación |
+| `Sinte-X.Y.Z-Linux-x64.tar.gz` | Linux x86_64 (glibc 2.35+): `./install.sh` los añade al menú de aplicaciones |
+| `Sinte-X.Y.Z-macOS-AppleSilicon.zip` | macOS con chip M1 o posterior |
+| `SHA256SUMS.txt` | Huellas para comprobar las descargas |
+
+`make package` genera el paquete del sistema actual en `dist/` y `make windows`, el de Windows
+desde Linux. Para publicar una versión: sube `version` en `Cargo.toml` y crea el tag `vX.Y.Z`.
+
+## Sinte Osc
+
+Sintetizador de **un oscilador** escrito en Rust, desarrollado con **Spec-Driven Development**
+([GitHub Spec Kit](https://github.com/github/spec-kit)). El panel sigue el flujo de señal
+(OSCILLATOR → FILTER → OUTPUT, con LFO y envolventes bajo lo que modulan, y después los efectos),
+con un único tema oscuro y controles uniformes.
+
+![GUI](docs/gui.png)
+
+### Características
+
+- Formas de onda: seno, triángulo, cuadrada, pulso de ancho variable (PW 5–50 %), sierra (con antialiasing
+  PolyBLEP), ruido y **sierra + pulso a la vez** (como los interruptores del Juno; el pulso sigue a PW y PWM).
+- Estilo Juno ([spec 012](specs/012-juno-sub-pwm-chorus/spec.md)): **SUB** (cuadrada una octava abajo, mezclable),
+  **PWM** (el LFO modula el ancho del pulso) y **CHORUS** estéreo con modos I, II e I+II.
+- Controles: COARSE (±24 st), FINE (±100 ct), DETUNE estéreo, PHASE OFS, ST PHASE, PHASE RAND,
+  INVERT, PAN, VOLUME y envolvente ADSR (ATTACK 5 ms – 5 s, DECAY 5 ms – 5 s, SUSTAIN 0–100 %,
+  RELEASE 30 ms – 5 s, con gráfico de la curva); todos suavizados (sin zipper noise).
+- Filtro resonante de 12 dB/oct (SVF): modos LP / BP / HP, CUTOFF (20 Hz – 20 kHz), RESO,
+  ENV AMT (±8 octavas), KEY TRK y envolvente ADSR propia, con curva de respuesta en el panel.
+- LFO global (0,05–20 Hz; SIN, TRI, SQR, SAW, S&H) hacia VIBRATO (±200 cents), TREMOLO, el corte del
+  filtro (±4 octavas) y el ancho del pulso (PWM); su fase se reinicia al empezar a tocar desde silencio.
+- Efectos: CHORUS estilo Juno (OFF / I / II / I+II), DELAY estéreo (10 ms – 2 s, realimentación con paso bajo, desliz tipo cinta) y REVERB tipo Freeverb
+  (SIZE, DAMP), en serie y en modo envío (`seco + MIX · húmedo`); las colas siguen al soltar las notas y con MIX a 0
+  no hay coste ni cambio en el sonido.
+- Presets: 9 de fábrica (Init, Pluck Bass, Acid Line, Wobble, Warm Pad, Vibrato Lead, Tremolo Keys,
+  Random Bleeps, Juno Strings) y de usuario en JSON legible (barra PRESET: ◀ ▶, desplegable, SAVE; `*` = modificado).
+  Directorio: `~/.config/sinte/presets` (Linux), `%APPDATA%\sinte\presets` (Windows),
+  `~/Library/Application Support/sinte/presets` (macOS) o `SINTE_PRESET_DIR`.
+- Polifónico (8 voces, cada una con su envolvente y su filtro; robo de la voz más antigua) o MONO con
+  prioridad a la última nota y legato; pad de notas en pantalla, teclado del ordenador y MIDI.
+  En POLY, HOLD retiene acordes: cada nota tocada se queda sonando y al volver a tocarla se apaga.
+- Panel con medidor de nivel de salida estéreo, lectura numérica permanente en cada control, estado de
+  audio / MIDI / carga DSP en la cabecera y teclado en pantalla de tres octavas rotulado con las teclas
+  del ordenador.
+- Plugin de instrumento **CLAP** y **VST3**: Sinte dentro de un DAW, con su panel, automatización de los
+  39 parámetros y el sonido guardado en el proyecto.
+- Render offline determinista a WAV (`sinte-osc render`).
+- Logs estructurados (texto o JSON) y métricas del motor (carga DSP, xruns, eventos descartados).
+
+### Uso rápido
+
+```bash
+cargo run --release -p sinte-app
+```
+
+Notas: **teclado en pantalla** (tres octavas: clic/toque para tocar, arrastrar para glissando,
+botones `−`/`+` para la octava, **HOLD** o `espacio` para que la nota siga sonando al soltar) o teclas
+`A W S E D F T G Y H U J K O L` = piano (`A` = C4), `Z`/`X` = octava.
+Controles: arrastre vertical, `Shift` = fino, rueda, doble clic o `Ctrl`/`Cmd` + clic = valor por defecto.
+
+```bash
+cargo run --release -p sinte-app -- render --note 69 --waveform saw --detune 20 a4.wav
+```
+
+```bash
+cargo run --release -p sinte-app -- render --note 45 --waveform saw --cutoff 400 --resonance 0.6 --filter-env-amount 0.5 bajo.wav
+```
+
+```bash
+cargo run --release -p sinte-app -- render --note 33 --waveform saw --seconds 4 --cutoff 200 --resonance 0.7 --lfo-filter 0.6 --lfo-rate 3 wobble.wav
+```
+
+```bash
+cargo run --release -p sinte-app -- render --note 33 --waveform saw --sub 0.8 --cutoff 500 --chorus 1 sub-bass.wav
+cargo run --release -p sinte-app -- render --note 57 --waveform pulse --pw 0.4 --lfo-pwm 0.7 --lfo-rate 0.6 --chorus 2 cuerdas.wav
+```
+
+```bash
+cargo run --release -p sinte-app -- presets
+cargo run --release -p sinte-app -- render --note 40 --preset "Pluck Bass" pluck.wav
+cargo run --release -p sinte-app -- render --note 57 --seconds 2 --tail 4 --preset "Warm Pad" pad.wav
+```
+
+```bash
+cargo run -p sinte-app -- --log-format json play --metrics-interval 2
+```
+
+Linux necesita: `libasound2-dev pkg-config libxkbcommon-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev`.
+
+## Dentro de un DAW (CLAP / VST3)
+
+El DAW pone las pistas, la secuenciación, la automatización y la mezcla; Sinte, el sonido y su panel.
+
+```bash
+make plugin
+```
+
+Genera `target/plugins/Sinte.clap` y `target/plugins/Sinte.vst3` (necesita un compilador de C++ para la
+parte VST3; `cargo build -p sinte-plugin --no-default-features` compila solo CLAP).
+
+```bash
+make plugin-install
+```
+
+Los copia a `~/.clap` y `~/.vst3` (Linux). En Windows: `%COMMONPROGRAMFILES%\CLAP` y
+`%COMMONPROGRAMFILES%\VST3`; en macOS: `~/Library/Audio/Plug-Ins/CLAP` y `~/Library/Audio/Plug-Ins/VST3`.
+Después, vuelve a escanear plugins en el DAW y añade «Sinte» a una pista de instrumento.
+
+- Notas exactas a la muestra desde los clips del DAW; el teclado en pantalla del panel también suena.
+- Los 39 parámetros son automatizables y muestran su valor con unidad; los continuos se automatizan con la
+  misma curva que su perilla. Mover una perilla del panel se graba como un gesto de automatización.
+- El proyecto guarda el sonido de cada instancia (mismo JSON que los presets). Los presets de usuario son
+  los mismos que en la aplicación.
+- Fuera de alcance por ahora: sincronía con el tempo, velocidad de nota, pitch bend, MPE, AU y LV2.
+
+Probado con un anfitrión CLAP de pruebas en proceso y con el editor incrustado en X11 (Linux). Falta la
+prueba manual en un DAW y en Windows / macOS ([tareas](specs/008-plugin-clap-vst3/tasks.md)).
+
+## Sinte Drums: caja de ritmos
+
+Segundo instrumento del workspace (spec 009): una caja de ritmos de **síntesis pura**, sin samples,
+con un secuenciador de 16 pasos exacto a la muestra y el mismo tema, rejilla y widgets que Sinte.
+
+- 8 pistas sintetizadas: KICK, SNARE, CLAP, CL HAT, OP HAT (el cerrado corta al abierto), LO TOM, HI
+  TOM y RIM SHOT, cada una con sus controles (TUNE, DECAY, PUNCH, SNAPPY, TONE…), LEVEL, PAN, MUTE y SOLO.
+- Secuenciador de 16 pasos × 8 pistas, pasos apagado / normal / acento, TEMPO 40–300 BPM, SWING 50–75 %,
+  ACCENT y un banco de 16 patrones. El cambio de patrón entra al final del compás. CLEAR, COPY y PASTE.
+  Temporización sin deriva: 0 frames de error en 10 minutos.
+- MIDI con el mapa General MIDI de percusión (36 kick, 38 snare, 39 clap, 42/46 hats, 45/50 toms, 37 rim).
+  La velocidad cambia el nivel del golpe y las notas 12–27 (C0–D#1) eligen los patrones 1–16.
+- Kits en JSON legible (`sinte-drums-kit`), en la subcarpeta `drums/` del directorio de presets, con 5
+  kits de fábrica: Init, 808 Basic, Boom Bap, House y Electro.
+- Plugin «Sinte Drums» en el mismo `Sinte.clap` / `Sinte.vst3`. Sigue el tempo y el transporte del DAW,
+  y SEQ empieza apagado para poder tocarlo solo con clips MIDI.
+
+```bash
+cargo run --release -p sinte-app --bin sinte-drums
+```
+
+Rejilla con el ratón, `A S D F G H J K` = las 8 pistas y `espacio` = PLAY/STOP.
+
+```bash
+cargo run --release -p sinte-app --bin sinte-drums -- render --preset "808 Basic" --bars 4 808.wav
+```
+
+```bash
+cargo run --release -p sinte-app --bin sinte-drums -- render --preset House --tempo 124 --swing 58 --pattern 2 house.wav
+```
+
+## Sinte Studio: tocar en vivo y grabar
+
+`sinte-studio` junta pistas de Sinte y de Sinte Drums en un estudio pequeño (spec 010): tocas en vivo
+la pista seleccionada (teclado del ordenador o MIDI), grabas lo que tocas como clips en una línea de
+tiempo, mezclas y exportas la canción a WAV.
+
+```bash
+make studio-run                                   # abre el estudio
+cargo run --release -p sinte-app --bin sinte-studio -- render mi-cancion.json mi-cancion.wav
+```
+
+- **+ SINTE / + DRUMS** añaden pistas (hasta 8); la última queda seleccionada y recibe lo que tocas.
+- **REC** (`R`) graba en la pista seleccionada; **STOP** (`espacio`) crea el clip. Lo ya grabado
+  sigue sonando mientras grabas encima. **METRO** activa el clic (nunca sale en la exportación).
+- Los clips se arrastran (ajuste a la negra); **DUP** (`Ctrl+D`), **DEL** (`Supr`), **UNDO**
+  (`Ctrl+Z`) y **REDO** (`Ctrl+Shift+Z`). Un clic en la regla mueve el cursor.
+- **EDIT** abre el panel completo del instrumento de la pista (presets incluidos); en las pistas DRUMS
+  el secuenciador de pasos sigue al transporte del estudio (SEQ empieza en ON; apágalo si solo
+  quieres lo grabado).
+- **SAVE / OPEN / NEW / EXPORT**: los proyectos (JSON) y sus WAV van a `<presets>/projects/`.
+
+Graba notas, no audio: no hay pistas de micrófono ni plugins de terceros (fuera de alcance de la v1).
+
+## Compilar para Windows desde Linux
+
+```bash
+rustup target add x86_64-pc-windows-gnullvm
+```
+
+```bash
+make windows
+```
+
+Hace falta [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (variante `ucrt`, x86_64) en el
+`PATH` o descomprimido en `target/toolchains/`. El resultado queda en `dist/Sinte-X.Y.Z-Windows-x64/`
+(una carpeta por programa, `Plugins/`, `LEEME.txt`, licencias y `SHA256SUMS`) y en
+`dist/Sinte-X.Y.Z-Windows-x64.zip`. Cada `.exe` lleva su propio icono y sus datos de versión. El script enlaza todo de
+forma estática y comprueba que cada binario tenga ASLR de alta entropía y DEP, y que no dependa de ninguna
+DLL de la cadena de compilación. Los binarios oficiales de cada release se compilan en CI con MSVC.
+
+## Arquitectura
+
+```text
+sinte-core   DSP puro (sin E/S): fase Q0.32, formas de onda, motor, parámetros, eventos, MIDI, métricas
+   ▲    ▲      ▲
+   │    │   sinte-preset   presets: JSON, fábrica, biblioteca en disco
+   │    └──────────────┐
+sinte-audio          sinte-gui
+cpal + midir +       egui: tema + rejilla + widgets propios,
+monitor (no-RT)      teclado → NoteSink
+   ▲                    ▲         ▲
+   └──── sinte-app ─────┘         └── sinte-plugin   CLAP (clack) + VST3 (clap-wrapper):
+   raíz de composición:               el DAW hace de backend de audio y de ventana
+   CLI, logging, render WAV
+```
+
+Hilos: **GUI** (main) · **audio** (cpal, tiempo real) · **MIDI** (midir) · **monitor** (logs de métricas).
+GUI/MIDI → audio: colas SPSC sin locks (`rtrb`), una por productor. Parámetros: atómicos.
+El callback de audio no reserva memoria, no toma locks, no registra logs y no tiene caminos de panic.
+
+## Desarrollo dirigido por especificaciones
+
+| Artefacto | Ruta |
+|-----------|------|
+| Constitución (principios no negociables) | [.specify/memory/constitution.md](.specify/memory/constitution.md) |
+| Especificación (qué y por qué) | [specs/001-single-oscillator-synth/spec.md](specs/001-single-oscillator-synth/spec.md) |
+| Spec 002: filtro resonante | [specs/002-resonant-filter/spec.md](specs/002-resonant-filter/spec.md) |
+| Spec 003: polifonía | [specs/003-polyphony/spec.md](specs/003-polyphony/spec.md) |
+| Spec 004: LFO | [specs/004-lfo/spec.md](specs/004-lfo/spec.md) |
+| Spec 005: presets | [specs/005-presets/spec.md](specs/005-presets/spec.md) |
+| Spec 006: efectos | [specs/006-effects/spec.md](specs/006-effects/spec.md) |
+| Spec 007: interfaz profesional y endurecimiento | [specs/007-pro-ui-hardening/spec.md](specs/007-pro-ui-hardening/spec.md) |
+| Spec 008: plugin CLAP / VST3 | [specs/008-plugin-clap-vst3/spec.md](specs/008-plugin-clap-vst3/spec.md) |
+| Spec 009: caja de ritmos «Sinte Drums» | [specs/009-sinte-drums/spec.md](specs/009-sinte-drums/spec.md) |
+| Spec 010: estudio «Sinte Studio» | [specs/010-sinte-studio/spec.md](specs/010-sinte-studio/spec.md) |
+| Spec 011: automatización en Sinte Studio | [specs/011-studio-automation/spec.md](specs/011-studio-automation/spec.md) |
+| Spec 012: sub-oscilador, PWM y chorus | [specs/012-juno-sub-pwm-chorus/spec.md](specs/012-juno-sub-pwm-chorus/spec.md) |
+| Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
+| Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
+| Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |
+
+Flujo para nuevas funcionalidades (p. ej. osciladores 2 y 3) con Claude Code en este directorio:
+`/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`.
+
+## Calidad y DevSecOps
+
+| Gate | Local | CI |
+|------|-------|----|
+| Formato | `make fmt-check` | `fmt` |
+| Lint (clippy pedantic, `-D warnings`) | `make lint` | `clippy` |
+| Pirámide de tests (unit → integración/propiedades → e2e) | `make test` | `test` (Linux/Windows/macOS) |
+| Cobertura core ≥ 85 % | `make cov` | `coverage` |
+| Smoke de GUI (captura) | `make smoke` | `gui-smoke` (Xvfb) |
+| Licencias, advisories, orígenes | `make deny` / `make audit` | `supply-chain` |
+| Secretos | — | `secrets` (gitleaks) |
+| Rendimiento (SC-002) | `make bench` | — |
+
+Las releases (`v*.*.*`) publican binarios, SBOM CycloneDX, `SHA256SUMS` y attestation de procedencia.
+Ver [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+MIT o Apache-2.0, a tu elección: [LICENSE-MIT](LICENSE-MIT) y [LICENSE-APACHE](LICENSE-APACHE).

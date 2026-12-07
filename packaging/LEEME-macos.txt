@@ -1,0 +1,42 @@
+SINTE @VERSION@ para macOS (Apple Silicon: M1 o posterior)
+========================================================
+
+Este paquete trae tres programas y un plugin, cada uno en su carpeta:
+
+  Sinte Osc/sinte-osc         Sintetizador de un oscilador: filtro, LFO, efectos
+                              y presets. Se toca con el teclado del ordenador o MIDI.
+  Sinte Drums/sinte-drums     Caja de ritmos de síntesis con secuenciador de 16 pasos.
+  Sinte Studio/sinte-studio   Estudio: toca en vivo pistas de Sinte y Sinte Drums,
+                              grábalas y exporta la canción a WAV.
+  Plugins/                    Sinte.clap y Sinte.vst3, para usar «Sinte» y
+                              «Sinte Drums» dentro de un DAW (Logic no: usa AU).
+
+
+PRIMER ARRANQUE
+---------------
+
+Los programas no están firmados por Apple, así que macOS los bloquea la primera vez.
+Desde la Terminal, en esta carpeta:
+
+  xattr -dr com.apple.quarantine .
+
+Después ábrelos con doble clic o desde la Terminal: ./"Sinte Osc"/sinte-osc
+
+
+INSTALAR LOS PLUGINS EN UN DAW
+------------------------------
+
+  Sinte.clap  →  ~/Library/Audio/Plug-Ins/CLAP/
+  Sinte.vst3  →  ~/Library/Audio/Plug-Ins/VST3/
+
+Después vuelve a escanear plugins en el DAW.
+
+
+DÓNDE SE GUARDAN TUS COSAS
+--------------------------
+
+Presets, kits y proyectos: ~/Library/Application Support/sinte/presets
+
+Comprobar la descarga: shasum -a 256 -c SHA256SUMS (dentro de esta carpeta).
+
+Licencia: MIT o Apache-2.0, a tu elección (LICENSE-MIT, LICENSE-APACHE).

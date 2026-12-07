@@ -1,0 +1,18 @@
+[package]
+name = "sinte-audio"
+description = "Backend de audio (cpal), MIDI (midir) y monitor de métricas de Sinte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sinte-core.workspace = true
+cpal.workspace = true
+midir.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

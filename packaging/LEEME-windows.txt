@@ -1,0 +1,54 @@
+SINTE @VERSION@ para Windows 10/11 (x64)
+======================================
+
+Este paquete trae tres programas y un plugin, cada uno en su carpeta:
+
+  Sinte Osc\sinte-osc.exe         Sintetizador de un oscilador: filtro, LFO, efectos
+                                  y presets. Se toca con el teclado del ordenador o MIDI.
+  Sinte Drums\sinte-drums.exe     Caja de ritmos de síntesis con secuenciador de 16 pasos.
+  Sinte Studio\sinte-studio.exe   Estudio: toca en vivo pistas de Sinte y Sinte Drums,
+                                  grábalas y exporta la canción a WAV.
+  Plugins\                        Sinte.clap y Sinte.vst3, para usar «Sinte» y
+                                  «Sinte Drums» dentro de un DAW (Reaper, Bitwig, Cubase...).
+
+No hace falta instalar los programas: descomprime el zip donde quieras (por ejemplo en
+Documentos) y abre cada .exe con doble clic. Para tenerlos a mano, clic derecho en el
+.exe → «Anclar a Inicio» o «Anclar a la barra de tareas».
+
+
+INSTALAR LOS PLUGINS EN UN DAW
+------------------------------
+
+Copia las carpetas de Plugins\ a las carpetas comunes de plugins:
+
+  Sinte.clap  →  C:\Program Files\Common Files\CLAP\
+  Sinte.vst3  →  C:\Program Files\Common Files\VST3\
+
+Después vuelve a escanear plugins en el DAW y añade «Sinte» o «Sinte Drums» a una
+pista de instrumento.
+
+
+AVISO DE SEGURIDAD DE WINDOWS
+-----------------------------
+
+Los programas no están firmados digitalmente, así que Windows SmartScreen puede mostrar
+«Windows protegió su PC». Si confías en la descarga, pulsa «Más información» →
+«Ejecutar de todas formas». Puedes comprobar que el archivo no se alteró comparando su
+huella con SHA256SUMS:
+
+  certutil -hashfile "Sinte Osc\sinte-osc.exe" SHA256
+
+
+DÓNDE SE GUARDAN TUS COSAS
+--------------------------
+
+Presets, kits y proyectos: %APPDATA%\sinte\presets
+
+
+AYUDA EN LA TERMINAL
+--------------------
+
+  "Sinte Osc\sinte-osc.exe" --help
+  "Sinte Drums\sinte-drums.exe" render --preset "808 Basic" --bars 4 ritmo.wav
+
+Licencia: MIT o Apache-2.0, a tu elección (LICENSE-MIT, LICENSE-APACHE).

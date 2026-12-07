@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Sinte Osc
+GenericName=Sintetizador
+Comment=Sintetizador de un oscilador con filtro, LFO, efectos y presets
+Exec=@BINDIR@/sinte-osc
+Icon=sinte-osc
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=Sinte;Synthesizer;Synth;MIDI;Music;
+StartupWMClass=sinte-osc

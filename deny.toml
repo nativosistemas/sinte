@@ -1,0 +1,39 @@
+# cargo-deny: política de cadena de suministro (Constitución, Principio III).
+[graph]
+all-features = true
+
+[advisories]
+# Cualquier vulnerabilidad o crate sin mantenimiento conocida bloquea el merge.
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    # Portapapeles de Windows del editor del plugin (specs/008-plugin-clap-vst3/research.md).
+    "BSL-1.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Solo dependencias de crates.io o del propio workspace.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
