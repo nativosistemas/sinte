@@ -254,6 +254,9 @@ pub fn load_path(path: &Path) -> Result<DecodedOf<crate::Preset>, PresetError> {
 pub fn load_path_as<F: PresetFormat>(path: &Path) -> Result<DecodedOf<F::Preset>, PresetError> {
     let file = fs::File::open(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => PresetError::NotFound,
+        // En Windows abrir un directorio falla con «acceso denegado» en vez de abrirse:
+        // se trata igual que en Unix (no es un archivo de preset).
+        _ if path.is_dir() => PresetError::NotFound,
         _ => PresetError::io(&e),
     })?;
     // Metadatos del descriptor ya abierto (no de la ruta): sin carrera comprobar/usar.
