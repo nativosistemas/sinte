@@ -9,6 +9,9 @@ publish.workspace = true
 
 [dependencies]
 sinte-core.workspace = true
+hound.workspace = true
+rtrb.workspace = true
+tracing.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

@@ -30,6 +30,7 @@ pub mod phase;
 pub mod pitch;
 pub mod polyblep;
 pub mod reverb;
+pub mod sampler;
 pub mod shaper;
 pub mod smoother;
 pub mod studio;

@@ -9,6 +9,7 @@ pub mod drums;
 pub mod factory;
 pub mod format;
 pub mod library;
+pub mod sampler;
 pub mod studio;
 
 pub use factory::{factory, factory_names, factory_presets};

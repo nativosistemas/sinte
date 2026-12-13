@@ -7,3 +7,6 @@ lcov.info
 .claude/settings.local.json
 .env
 .env.*
+# Samples de fábrica del sampler y corpus de pruebas WAV (spec 014).
+!assets/samples/*.wav
+!crates/**/fixtures/**/*.wav

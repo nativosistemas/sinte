@@ -219,3 +219,36 @@ pub const STUDIO_MAX_GAIN: f32 = 2.0;
 pub const STUDIO_RENDER_SEED: u64 = 0x5EED_0010;
 /// Puntos de automatización máximos por proyecto (spec 011).
 pub const STUDIO_MAX_AUTOMATION_POINTS: usize = 131_072;
+
+// --- Sinte Sampler (spec 014) ---
+
+/// Tamaño máximo de un archivo de sample, en bytes (64 MiB, FR-1412).
+pub const MAX_SAMPLE_FILE_BYTES: u64 = 64 * 1024 * 1024;
+/// Duración máxima de un sample, en segundos (FR-1412).
+pub const MAX_SAMPLE_SECONDS: u32 = 60;
+/// Frecuencia de muestreo mínima admitida de un sample, en Hz (FR-1411).
+pub const MIN_SAMPLE_RATE_HZ: u32 = 8_000;
+/// Frecuencia de muestreo máxima admitida de un sample, en Hz (FR-1411).
+pub const MAX_SAMPLE_RATE_HZ: u32 = 192_000;
+/// Frames máximos de un sample (60 s a 192 kHz, research R2).
+pub const MAX_SAMPLE_FRAMES: u32 = MAX_SAMPLE_SECONDS * MAX_SAMPLE_RATE_HZ;
+/// Longitud máxima de la ruta de un sample guardada en un preset, en bytes (research R9).
+pub const MAX_SAMPLE_PATH_BYTES: usize = 4096;
+/// Relación de velocidad mínima de reproducción (2⁻¹⁰, research R5).
+pub const MIN_PLAYBACK_RATIO: f64 = 1.0 / 1024.0;
+/// Relación de velocidad máxima de reproducción (2⁶, research R5).
+pub const MAX_PLAYBACK_RATIO: f64 = 64.0;
+/// Frames mínimos de una región o de un loop (data-model).
+pub const MIN_REGION_FRAMES: u32 = 64;
+/// Fundido anti-clic del sampler, en milisegundos (research R7).
+pub const SAMPLER_DECLICK_MS: f32 = 3.0;
+/// Rango de la velocidad con VELOCITY al 100 %, en dB (research R12).
+pub const SAMPLER_VELOCITY_RANGE_DB: f32 = 36.0;
+/// Capacidad de la cola de samples nuevos (no-RT → audio).
+pub const SAMPLE_SWAP_QUEUE: usize = 4;
+/// Capacidad de la cola de samples retirados (audio → no-RT).
+pub const SAMPLE_RETIRE_QUEUE: usize = 4;
+/// Intervalo con el que el hilo `sample-loader` vacía la cola de retiro, en milisegundos.
+pub const SAMPLE_RETIRE_POLL_MS: u64 = 100;
+/// Pares mínimo/máximo de la vista de la forma de onda.
+pub const SAMPLE_OVERVIEW_POINTS: usize = 512;

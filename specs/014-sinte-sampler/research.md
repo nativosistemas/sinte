@@ -149,6 +149,12 @@ Cada decisión: **Decisión** · **Por qué** · **Alternativas descartadas**.
   `unsafe` (prohibido).
 - **Pendiente (T001, spike)**: comprobar en Linux, Windows y macOS, en la app y dentro de un anfitrión,
   que el diálogo abre y devuelve una ruta. Pasar `cargo deny check` y `cargo audit` con el árbol nuevo.
+- **Verificación (T001)**: `rfd` 0.18 añadido al workspace y a `sinte-gui`. En Linux, `cargo build
+  -p sinte-gui` compila sin GTK. `cargo deny check` da `advisories ok, bans ok, licenses ok, sources ok`
+  (solo los avisos de duplicados que ya existían). `cargo audit --deny warnings` no encuentra
+  vulnerabilidades. **Pendiente de prueba manual** (el entorno de CI no tiene pantalla ni portal
+  XDG): abrir el diálogo en Linux, Windows y macOS, en la app y en el editor del plugin dentro de un
+  anfitrión. Se hace en T075 (quickstart). Si falla allí, se aplica el plan B.
 - **Plan B (si T001 falla)**: sin `rfd`. La app carga solo por arrastrar y soltar y el plugin con un
   campo de texto para la ruta. Exige actualizar FR-1417 y FR-1454 y avisar al usuario.
 - **Nota sobre la spec**: FR-1454 pide arrastrar y soltar en el plugin «cuando el anfitrión lo

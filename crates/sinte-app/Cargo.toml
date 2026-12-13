@@ -1,6 +1,6 @@
 [package]
 name = "sinte-app"
-description = "Binarios `sinte-osc`, `sinte-drums` y `sinte-studio`: raíz de composición, CLI, logging y render offline"
+description = "Binarios `sinte-osc`, `sinte-drums` `sinte-studio` y `sinte-sampler`: raíz de composición, CLI, logging y render offline"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,6 +22,10 @@ path = "src/bin/sinte-drums.rs"
 [[bin]]
 name = "sinte-studio"
 path = "src/bin/sinte-studio.rs"
+
+[[bin]]
+name = "sinte-sampler"
+path = "src/bin/sinte-sampler.rs"
 
 [dependencies]
 sinte-core.workspace = true
