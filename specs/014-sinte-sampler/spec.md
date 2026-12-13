@@ -424,7 +424,6 @@ clip, se guarda el proyecto, se reabre y se renderiza: suena igual.
   LFO de Sinte; si lo hace, lo declara.
 - Los samples de fábrica son propios del proyecto (generados con Sinte o Sinte Drums o grabados por el
   equipo), con la misma licencia que el código, para no depender de terceros.
-- La ruta del último sample se recuerda en la app suelta entre sesiones como parte del preset activo.
 - Los tests de tono, loop, seguridad de carga y proceso de audio se hacen con render offline y con un
   anfitrión de pruebas en proceso, como en las specs 001 y 008.
 - Lo que sigue siendo responsabilidad del plan (`plan.md`): crates, tipos (incluida la representación de la

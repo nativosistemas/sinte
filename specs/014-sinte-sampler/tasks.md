@@ -77,7 +77,7 @@ render offline; en la app, soltar el WAV en la ventana y tocar suena (Historia 1
 
 - [ ] T013 [P] [US1] Test de integración `crates/sinte-core/tests/sampler_pitch.rs` (SC-1401): con un `SampleBuffer` de seno de 1 kHz generado en el test, ROOT 60 y salida a 48 kHz, la nota 60 da 1 kHz, la 72 da 2 kHz y la 48 da 500 Hz (error < 1 cent, medido por cruces por cero con interpolación); con el sample a 44,1 kHz y a 96 kHz la nota raíz sigue dando 1 kHz; TRANSPOSE +12 y FINE +100 suben 1 octava y 1 semitono; la duración de la nota 72 en ONE-SHOT es la mitad que la de la 60.
 - [ ] T014 [P] [US1] Tests unitarios del lector en `crates/sinte-core/src/sampler/voice.rs`: interpolación lineal exacta entre dos frames (`fraction` 0, 0,25 y 0,5); leer en el último frame no accede fuera del sample (`get()`) y el siguiente es silencio; la voz pasa a `Idle` al llegar a END en ONE-SHOT; Note Off lleva la envolvente a release sin chasquido (salto entre muestras < 0,01 con un seno de 0 dBFS).
-- [ ] T015 [P] [US1] Test de integración `crates/sinte-core/tests/sampler_swap.rs` (FR-1414, FR-1415): (a) sin sample, una nota da silencio exacto; (b) un `SampleSwap` empujado entre bloques se aplica en el bloque siguiente y `active_sample_id` lo refleja; (c) con notas sonando, el swap funde las voces antiguas en 3 ms (salto máximo entre muestras acotado) y la nota siguiente usa el sample nuevo; (d) el `Arc` del sample viejo llega por la cola de retiro y `Arc::strong_count` lo confirma como única referencia restante; (e) 10 swaps seguidos con la cola de retiro llena esperan sin perderse y gana el último; (f) `Sampler::render` no reserva ni libera memoria durante todo el test (contador de reservas de las pruebas de la spec 008).
+- [ ] T015 [P] [US1] Test de integración `crates/sinte-core/tests/sampler_swap.rs` (FR-1414, FR-1415): (a) sin sample, una nota da silencio exacto; (b) un `SampleSwap` empujado entre bloques se aplica en el bloque siguiente y `active_sample_id` lo refleja; (c) con notas sonando, el swap funde las voces antiguas en 3 ms (salto máximo entre muestras acotado) y la nota siguiente usa el sample nuevo; (d) el `Arc` del sample viejo llega por la cola de retiro y `Arc::strong_count` lo confirma como única referencia restante; (e) 10 swaps seguidos con la cola de retiro llena esperan sin perderse y gana el último; (e2) SC-1403: 100 sustituciones durante 100 bloques con notas sonando, sin silencios inesperados ni valores no finitos en la salida; (f) `Sampler::render` no reserva ni libera memoria durante todo el test (contador de reservas de las pruebas de la spec 008).
 - [ ] T016 [P] [US1] Tests de `read_wav` (casos válidos) en `crates/sinte-preset/src/sampler/wav.rs`: archivos generados con `hound` en el test — mono y estéreo × PCM 16/24/32 bits y float 32 × 8; 44,1; 48 y 192 kHz — se leen con los valores esperados (`n` bits ÷ `2^(n−1)`), con su `channels`, `sample_rate_hz` y `frames`.
 - [ ] T017 [P] [US1] Tests de `SampleLoader` en `crates/sinte-preset/src/sampler/loader.rs`: `load_now(Path)` deja el swap en la cola y devuelve un `SampleInfo` con `id` creciente y `display_name` sin ruta; `request` no bloquea y termina en `Ready`; el `Arc` que vuelve por la cola de retiro se suelta en el hilo `sample-loader` (comprobado con un `SampleBuffer` envuelto en un tipo de test que registra en qué hilo se hace `drop`); `current()` devuelve el último sample cargado.
 
@@ -197,11 +197,11 @@ fallan sin escribir nada (Historia 6, SC-1407).
 
 ### Tests
 
-- [ ] T049 [P] [US6] Test e2e `crates/sinte-app/tests/sampler_cli_e2e.rs` (con `assert_cmd`) de [cli.md](contracts/cli.md): `render --sample` con un WAV generado en el test escribe un WAV de `duration + tail` s a la frecuencia pedida; dos ejecuciones iguales dan los mismos bytes; código 1 y mensaje de `SampleError` con un sample inválido, sin crear la salida; código 2 con `--note 128`, `--velocity 0`, `--duration 61`, `--sample-rate 22050`, salida existente sin `--force` y preset sin sample sin `--sample`.
+- [ ] T049 [P] [US6] Test e2e `crates/sinte-app/tests/sampler_cli_e2e.rs` (con `assert_cmd`) de [cli.md](contracts/cli.md): `render --sample` con un WAV generado en el test escribe un WAV de `duration + tail` s a la frecuencia pedida; dos ejecuciones iguales dan los mismos bytes; código 1 y mensaje de `SampleError` con un sample inválido, sin crear la salida; código 2 con `--note 128`, `--velocity 0`, `--duration 61`, `--sample-rate 22050`, salida existente sin `--force` y `render` sin `--sample` (hasta la Fase 9 no hay presets).
 
 ### Implementación
 
-- [ ] T050 [US6] `sinte-sampler render` en `crates/sinte-app/src/sampler/{cli,render}.rs`: validación de opciones, `load_now`, `set_sample_immediate`, Note On en el frame 0 y Note Off en `duration`, escritura con `hound` igual que `sinte render`, y los eventos `render_started`/`render_finished` (T049 en verde). `--preset` acepta de momento solo `Init` sin sample; la Fase 9 completa los presets.
+- [ ] T050 [US6] `sinte-sampler render` en `crates/sinte-app/src/sampler/{cli,render}.rs`: validación de opciones, `load_now`, `set_sample_immediate`, Note On en el frame 0 y Note Off en `duration`, escritura con `hound` igual que `sinte render`, y los eventos `render_started`/`render_finished` (T049 en verde). Hasta la Fase 9, `--sample` es obligatorio: sin él, código 2; la Fase 9 añade `--preset`.
 
 **Checkpoint**: Historias 1–6 funcionan; la parte P1 está completa.
 
@@ -227,7 +227,7 @@ fábrica que suenan sin descargar nada.
 - [ ] T055 [US8] `SamplerFormat: PresetFormat` y `SamplerPreset` en `crates/sinte-preset/src/sampler/format.rs`, y los samples y presets de fábrica con `include_bytes!` en `crates/sinte-preset/src/sampler/factory.rs`; `load_factory` en `wav.rs` (T051 y T052 en verde).
 - [ ] T056 [US8] Aplicar un preset al cargarlo: parámetros al `SamplerShared` y `SampleRef` al `SampleLoader` (`request` en la GUI, `load_now` en el CLI), con `Missing`/`Failed` según FR-1463, en `crates/sinte-preset/src/sampler/loader.rs` (T053 en verde).
 - [ ] T057 [US8] Barra PRESET `PresetBar<SamplerFormat>` en `SamplerApp` (`crates/sinte-gui/src/sampler/app.rs`), con presets de usuario en `<dir de presets>/sampler/`; guardar una ruta no representable en UTF-8 muestra el error de `PathNotUtf8`.
-- [ ] T058 [P] [US8] `sinte-sampler presets` y `render --preset <NOMBRE|RUTA>` completo en `crates/sinte-app/src/sampler/{cli,render}.rs`, con sus casos en `crates/sinte-app/tests/sampler_cli_e2e.rs` (incluido `render --preset "Warm Pad"` dos veces con los mismos bytes).
+- [ ] T058 [P] [US8] `sinte-sampler presets` y `render --preset <NOMBRE|RUTA>` completo en `crates/sinte-app/src/sampler/{cli,render}.rs`, con sus casos en `crates/sinte-app/tests/sampler_cli_e2e.rs` (incluido `render --preset "Warm Pad"` dos veces con los mismos bytes, y código 2 con un preset de usuario sin sample y sin `--sample`).
 
 **Checkpoint**: Historias 1–6 y 8 funcionan.
 
@@ -243,7 +243,7 @@ instancia, restaura y renderiza: mismos bytes (Historia 7).
 
 ### Tests
 
-- [ ] T059 [P] [US7] Test de contrato `crates/sinte-plugin/tests/sampler_host.rs` con `clack-host`: los seis puntos de [plugin.md](contracts/plugin.md#pruebas-de-contrato-anfitrión-clack-host-en-proceso), incluidos que «Sinte» y «Sinte Drums» mantienen descriptor y parámetros, el estado con ruta inexistente (`Missing` y silencio) y `process` sin reservas ni locks con 50 swaps pedidos durante el render.
+- [ ] T059 [P] [US7] Test de contrato `crates/sinte-plugin/tests/sampler_host.rs` con `clack-host`: los seis puntos de [plugin.md](contracts/plugin.md#pruebas-de-contrato-anfitrión-clack-host-en-proceso), incluidos que «Sinte» y «Sinte Drums» mantienen descriptor y parámetros, que `deactivate` → `activate` a otra frecuencia (44,1 → 96 kHz) mantiene el tono correcto sin un `sample_loaded` nuevo (caso límite de cambio de frecuencia), el estado con ruta inexistente (`Missing` y silencio) y `process` sin reservas ni locks con 50 swaps pedidos durante el render.
 
 ### Implementación
 
