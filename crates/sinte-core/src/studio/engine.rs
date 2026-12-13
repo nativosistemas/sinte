@@ -21,6 +21,7 @@ use crate::events::{Note, NoteEvent};
 use crate::frame::{SampleRate, StereoFrame};
 use crate::instrument::Instrument;
 use crate::param_store::ParamSource;
+use crate::sampler::{SampleBuffer, SampleLink, Sampler};
 use crate::shaper::soft_knee;
 use crate::smoother::Smoother;
 use std::f32::consts::SQRT_2;
@@ -81,6 +82,9 @@ struct Slot {
     kind: Option<TrackKind>,
     synth: Engine,
     drums: DrumMachine,
+    sampler: Sampler,
+    /// Extremo no-RT de las colas del sampler, hasta que lo recoge su `SampleLoader`.
+    sample_link: Option<SampleLink>,
     /// Próximo evento de la canción.
     cursor: usize,
     /// Notas sonando desde la canción y desde la entrada en vivo.
@@ -98,11 +102,15 @@ impl Slot {
         let seed = seed ^ u64::try_from(track.get()).unwrap_or(0);
         let smoother = |v: f32| Smoother::new(v, PARAM_SMOOTHING_MS, sample_rate);
         let drums = Arc::clone(&shared.slot(track).drums);
+        let (sampler, sample_link) =
+            Sampler::new(sample_rate, Arc::clone(&shared.slot(track).sampler));
         Self {
             track,
             kind: None,
             synth: Engine::new(sample_rate, seed),
             drums: DrumMachine::new(sample_rate, seed, drums),
+            sampler,
+            sample_link: Some(sample_link),
             cursor: 0,
             from_song: NoteSet::default(),
             live: NoteSet::default(),
@@ -118,6 +126,7 @@ impl Slot {
         match self.kind {
             Some(TrackKind::Sinte) => self.synth.handle_event(event),
             Some(TrackKind::Drums) => Instrument::handle_event(&mut self.drums, event),
+            Some(TrackKind::Sampler) => self.sampler.handle_event(event),
             None => {}
         }
     }
@@ -149,6 +158,10 @@ impl Slot {
                 self.drums.set_params_immediate(&slot.drums.snapshot());
             }
             Some(TrackKind::Drums) => self.drums.set_params(&slot.drums.snapshot()),
+            Some(TrackKind::Sampler) if immediate => {
+                self.sampler.set_params_immediate(&slot.sampler.snapshot());
+            }
+            Some(TrackKind::Sampler) => self.sampler.set_params(&slot.sampler.snapshot()),
             None => {}
         }
     }
@@ -212,6 +225,7 @@ impl Slot {
                 self.drums.set_host_transport(host);
                 Instrument::render(&mut self.drums, buffer);
             }
+            Some(TrackKind::Sampler) => self.sampler.render(buffer),
             None => buffer.fill(StereoFrame::SILENCE),
         }
     }
@@ -237,6 +251,7 @@ impl Slot {
         match self.kind {
             Some(TrackKind::Sinte) => self.synth.active_voices(),
             Some(TrackKind::Drums) => Instrument::active_voices(&self.drums),
+            Some(TrackKind::Sampler) => self.sampler.active_voices(),
             None => 0,
         }
     }
@@ -304,6 +319,25 @@ impl StudioEngine {
         };
         engine.set_params_immediate(&params);
         engine
+    }
+
+    /// Entrega el extremo no-RT de las colas del sampler de `track` (una sola vez, para su
+    /// `SampleLoader`). No-RT.
+    pub fn take_sample_link(&mut self, track: TrackIndex) -> Option<SampleLink> {
+        self.slots.get_mut(track.get())?.sample_link.take()
+    }
+
+    /// Fija el sample del sampler de `track` sin pasar por la cola (render offline y al crear
+    /// el motor). No-RT: puede soltar el sample anterior.
+    pub fn set_sample_immediate(
+        &mut self,
+        track: TrackIndex,
+        buffer: Option<Arc<SampleBuffer>>,
+        id: u64,
+    ) {
+        if let Some(slot) = self.slots.get_mut(track.get()) {
+            slot.sampler.set_sample_immediate(buffer, id);
+        }
     }
 
     /// Activa o no el clic del metrónomo (el render lo desactiva: FR-1026).
@@ -387,6 +421,7 @@ impl StudioEngine {
         self.slots.iter().any(|s| match s.kind {
             Some(TrackKind::Sinte) => s.synth.is_ringing(),
             Some(TrackKind::Drums) => s.drums.is_ringing(),
+            Some(TrackKind::Sampler) => s.sampler.is_ringing(),
             None => false,
         })
     }

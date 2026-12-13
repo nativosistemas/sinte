@@ -264,15 +264,15 @@ renderizar dos veces: suena igual y los WAV son idénticos (Historia 9).
 
 ### Tests
 
-- [ ] T063 [P] [US9] Tests en `crates/sinte-preset/src/studio/format/tests.rs`: ida y vuelta de un proyecto con una pista `"kind": "sampler"` y su preset en `"sound"`; un proyecto sin pistas SAMPLER se lee y se escribe exactamente igual que antes (los tests existentes no cambian).
-- [ ] T064 [P] [US9] Tests en `crates/sinte-core/src/studio/engine/tests.rs` y `crates/sinte-core/tests/studio_properties.rs`: una ranura de tipo `Sampler` toca su sample, respeta MUTE, SOLO, LEVEL y PAN, y no reserva memoria en `render` (también con un swap de sample entre bloques).
-- [ ] T065 [P] [US9] Caso nuevo en `crates/sinte-app/tests/studio_cli_e2e.rs`: `sinte-studio render` de un proyecto con una pista SAMPLER (sample en `tempdir`) dos veces da los mismos bytes; con el WAV borrado, el render termina con aviso y la pista en silencio.
+- [x] T063 [P] [US9] Tests en `crates/sinte-preset/src/studio/format/tests.rs`: ida y vuelta de un proyecto con una pista `"kind": "sampler"` y su preset en `"sound"`; un proyecto sin pistas SAMPLER se lee y se escribe exactamente igual que antes (los tests existentes no cambian).
+- [x] T064 [P] [US9] Tests en `crates/sinte-core/src/studio/engine/tests.rs` y `crates/sinte-core/tests/studio_properties.rs`: una ranura de tipo `Sampler` toca su sample, respeta MUTE, SOLO, LEVEL y PAN, y no reserva memoria en `render` (también con un swap de sample entre bloques).
+- [x] T065 [P] [US9] Caso nuevo en `crates/sinte-app/tests/studio_cli_e2e.rs`: `sinte-studio render` de un proyecto con una pista SAMPLER (sample en `tempdir`) dos veces da los mismos bytes; con el WAV borrado, el render termina con aviso y la pista en silencio.
 
 ### Implementación
 
-- [ ] T066 [US9] `TrackKind::Sampler` (`code()` = 2, `ALL` con 3 tipos) en `crates/sinte-core/src/studio/shared.rs`; `Sampler` y su `SampleLink` en cada ranura de `crates/sinte-core/src/studio/engine.rs`, creados en `StudioEngine::new` (T064 en verde).
-- [ ] T067 [US9] `Sound::Sampler(SamplerPreset)` en `crates/sinte-preset/src/studio/format.rs` y carga de los samples con `load_now` al abrir el proyecto, antes de arrancar el audio y en el render (T063 y T065 en verde).
-- [ ] T068 [US9] Añadir pistas SAMPLER y su panel EDIT (el panel de `sinte_gui::sampler`) en `crates/sinte-gui/src/studio/` (`panels/tracks.rs`, `app.rs`), con un `SampleLoader` por pista; el test de interfaz del Studio sigue en verde.
+- [x] T066 [US9] `TrackKind::Sampler` (`code()` = 3, porque el 2 ya es Drums; `ALL` con 3 tipos) en `crates/sinte-core/src/studio/shared.rs`; `Sampler` y su `SampleLink` en cada ranura de `crates/sinte-core/src/studio/engine.rs`, creados en `StudioEngine::new` (T064 en verde).
+- [x] T067 [US9] `Sound::Sampler(SamplerPreset)` en `crates/sinte-preset/src/studio/format.rs` y carga de los samples con `load_now` al abrir el proyecto, antes de arrancar el audio y en el render (T063 y T065 en verde).
+- [x] T068 [US9] Añadir pistas SAMPLER y su panel EDIT (el panel de `sinte_gui::sampler`) en `crates/sinte-gui/src/studio/` (`panels/tracks.rs`, `app.rs`), con un `SampleLoader` por pista; el test de interfaz del Studio sigue en verde.
 
 **Checkpoint**: todas las historias funcionan.
 

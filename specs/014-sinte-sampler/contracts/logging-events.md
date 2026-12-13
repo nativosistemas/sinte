@@ -15,6 +15,7 @@ completa solo aparece en `DEBUG`.
 | `sample_unloaded` | INFO | `id` | sample-loader |
 | `sample_dialog_failed` | WARN | `reason` | gui |
 | `sample_swap_pending` | DEBUG | `queued` (swaps a la espera porque el motor aún funde el anterior) | sample-loader |
+| `studio_sample_silenced` | WARN | `track` (la pista SAMPLER cuyo sample no se pudo cargar queda en silencio en el render) | studio-render |
 | `render_started` | INFO | `preset`, `sample`, `note`, `velocity`, `seconds`, `sample_rate`, `output` | render |
 | `render_finished` | INFO | `frames`, `elapsed_ms`, `output` | render |
 | `preset_loaded`, `preset_saved`, `preset_error`, `preset_list_failed` | — | los mismos campos que en Sinte (`PresetBar<SamplerFormat>`) | gui |

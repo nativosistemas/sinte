@@ -1,12 +1,14 @@
 //! Formato de proyecto `sinte-studio-project` v1 (`contracts/project-format.md`, research R5).
 //!
-//! El sonido de cada pista es el JSON de su preset (`sinte-preset` o `sinte-drums-kit`)
-//! incrustado tal cual; las notas van como arrays `[offset, length, note, velocity]`. Al leer se
+//! El sonido de cada pista es el JSON de su preset (`sinte-preset`, `sinte-drums-kit` o, desde
+//! la spec 014, `sinte-sampler-preset` con la ruta de su sample) incrustado tal cual; las notas van como arrays `[offset, length, note, velocity]`. Al leer se
 //! valida todo y cualquier violación rechaza el archivo entero (FR-1060).
 
 use crate::PresetError;
 use crate::drums::{DrumKit, kit_from_json, kit_to_json};
 use crate::format::{Preset, json_number, to_f32};
+use crate::sampler::loader::SampleRef;
+use crate::sampler::{SamplerPreset, sampler_factory, sampler_from_json, sampler_to_json};
 use serde_json::{Map, Value};
 use sinte_core::Note;
 use sinte_core::constants::{STUDIO_MAX_CLIPS, STUDIO_MAX_NOTES, STUDIO_MAX_TRACKS};
@@ -68,6 +70,8 @@ pub enum Sound {
         /// SEQ: el secuenciador sigue al transporte del estudio.
         seq: bool,
     },
+    /// Preset de Sinte Sampler (parámetros y referencia del sample, nunca el audio).
+    Sampler(SamplerPreset),
 }
 
 impl Sound {
@@ -79,6 +83,10 @@ impl Sound {
                 kit: DrumKit::defaults("Init"),
                 seq: false,
             },
+            // «Init» de fábrica: una pista nueva suena con el seno incrustado.
+            TrackKind::Sampler => Self::Sampler(
+                sampler_factory("Init").unwrap_or_else(|| SamplerPreset::defaults("Init")),
+            ),
         }
     }
 
@@ -87,6 +95,7 @@ impl Sound {
         match self {
             Self::Sinte(_) => TrackKind::Sinte,
             Self::Drums { .. } => TrackKind::Drums,
+            Self::Sampler(_) => TrackKind::Sampler,
         }
     }
 }
@@ -160,17 +169,29 @@ impl Project {
     }
 
     /// Captura el estado del estudio. Las pistas se compactan en orden de ranura y los clips se
-    /// renumeran en consecuencia.
+    /// renumeran en consecuencia. Las pistas SAMPLER se guardan sin sample (ver
+    /// [`Project::capture_with`]).
     pub fn capture(
         name: impl Into<String>,
         shared: &StudioShared,
         arrangement: &Arrangement,
     ) -> Self {
+        Self::capture_with(name, shared, arrangement, |_| SampleRef::None)
+    }
+
+    /// Como [`Project::capture`], con la referencia del sample de cada pista SAMPLER (la sabe
+    /// su `SampleLoader`, no el estado compartido).
+    pub fn capture_with(
+        name: impl Into<String>,
+        shared: &StudioShared,
+        arrangement: &Arrangement,
+        sample_of: impl Fn(TrackIndex) -> SampleRef,
+    ) -> Self {
         let params = &shared.params;
         let used: Vec<(TrackIndex, TrackKind)> = shared.tracks().collect();
         let tracks = used
             .iter()
-            .map(|(slot, kind)| capture_track(shared, *slot, *kind))
+            .map(|(slot, kind)| capture_track(shared, *slot, *kind, &sample_of))
             .collect();
         let mut arrangement = arrangement.clone();
         arrangement.remap_tracks(|t| {
@@ -186,6 +207,18 @@ impl Project {
             tracks,
             arrangement,
         }
+    }
+
+    /// Pistas SAMPLER y la referencia de su sample (pista `i` → ranura `i`): quien abre el
+    /// proyecto las carga con `load_now` antes de arrancar el audio.
+    pub fn sample_refs(&self) -> impl Iterator<Item = (TrackIndex, &SampleRef)> {
+        self.tracks
+            .iter()
+            .enumerate()
+            .filter_map(|(i, track)| match &track.sound {
+                Sound::Sampler(preset) => TrackIndex::new(i).map(|t| (t, &preset.sample)),
+                _ => None,
+            })
     }
 
     /// Aplica el proyecto al estudio (pista `i` → ranura `i`; las demás quedan vacías y con la
@@ -281,7 +314,12 @@ fn mix_ids(slot: TrackIndex) -> [StudioParamId; 4] {
     ]
 }
 
-fn capture_track(shared: &StudioShared, slot: TrackIndex, kind: TrackKind) -> TrackState {
+fn capture_track(
+    shared: &StudioShared,
+    slot: TrackIndex,
+    kind: TrackKind,
+    sample_of: &impl Fn(TrackIndex) -> SampleRef,
+) -> TrackState {
     let p = &shared.params;
     let state = shared.slot(slot);
     let sound = match kind {
@@ -295,6 +333,11 @@ fn capture_track(shared: &StudioShared, slot: TrackIndex, kind: TrackKind) -> Tr
                 seq: state.drums.params.get(DrumParamId::Seq) >= 0.5,
             }
         }
+        TrackKind::Sampler => Sound::Sampler(SamplerPreset::from_store(
+            "",
+            &state.sampler.params,
+            sample_of(slot),
+        )),
     };
     TrackState {
         volume: p.get(StudioParamId::volume(slot)),
@@ -317,6 +360,7 @@ fn apply_track(shared: &StudioShared, slot: TrackIndex, track: &TrackState) {
                 .params
                 .set(DrumParamId::Seq, f32::from(u8::from(*seq)));
         }
+        Sound::Sampler(preset) => preset.apply(&state.sampler.params),
     }
     let _ = p.set(StudioParamId::volume(slot), track.volume);
     let _ = p.set(StudioParamId::pan(slot), track.pan);
@@ -338,6 +382,7 @@ fn track_to_json(track: &TrackState) -> Value {
             map.insert("seq".into(), Value::from(*seq));
             kit_to_json(kit)
         }
+        Sound::Sampler(preset) => sampler_to_json(preset),
     };
     let sound = serde_json::from_str(&sound).unwrap_or(Value::Null);
     map.insert("sound".into(), sound);
@@ -425,6 +470,7 @@ fn parse_track(index: usize, track: &Value) -> Result<TrackState, ProjectError> 
             kit: kit_from_json(&sound_text).map_err(error)?.preset,
             seq: track.get("seq").and_then(Value::as_bool).unwrap_or(false),
         },
+        TrackKind::Sampler => Sound::Sampler(sampler_from_json(&sound_text).map_err(error)?.preset),
     };
     let slot = TrackIndex::default();
     Ok(TrackState {

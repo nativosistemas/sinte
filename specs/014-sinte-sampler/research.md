@@ -222,3 +222,17 @@ Cada decisión: **Decisión** · **Por qué** · **Alternativas descartadas**.
   VELOCITY = 0, la ganancia es 1 para cualquier velocidad (FR-1442). Es monótona en `v` (SC-907 /
   Historia 5).
 - **Alternativas**: una curva lineal en amplitud: se oye mal en el extremo bajo.
+
+## R13. Notas de implementación (Fases 10 y 11)
+
+- **Código del tipo de pista**: `TrackKind::Sampler` usa `code() = 3`, no 2 como decía T066: el 2
+  ya era `Drums` en la spec 013. El JSON usa la clave `"sampler"`, así que el código no se guarda.
+- **Automatización**: se añade el destino `AutoTarget::Sampler(SamplerParamId)` (prefijo
+  `sampler:`) para que las pistas SAMPLER se automaticen igual que las SINTE.
+- **Transporte del Studio**: los botones se reordenan en `layout/studio.rs` para que quepa
+  «+ SAMPLER» entre «+ DRUMS» y «- TRACK».
+- **Plugin**: al activar, el motor recibe el sample actual con `set_sample_immediate` y el cargador
+  se conecta con `attach_synced`, que no vuelve a enviar ese sample. Reenviarlo era un swap y
+  fundía a silencio las notas del primer bloque.
+- **Sin contador de reservas en el test del plugin**: un `GlobalAlloc` de prueba exige `unsafe`, que
+  `sinte-plugin` no permite. Lo cubren las pruebas de `sinte-core` (sin reservas en `render`).

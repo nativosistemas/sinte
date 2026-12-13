@@ -3,6 +3,7 @@ use crate::constants::STUDIO_MAX_TRACKS;
 use crate::drums::DrumParamId;
 use crate::metrics::EngineMetrics;
 use crate::params::ParamId;
+use crate::sampler::SampleBuffer;
 use crate::studio::arrangement::{Arrangement, Clip, ClipNote};
 use crate::studio::recorder::{RecorderConsumer, recorder_channel};
 use crate::studio::song::{SongSender, compile, song_channel};
@@ -441,4 +442,119 @@ fn peaks_and_voices_are_published_per_track() {
     assert!(l > 0.0 && rr > 0.0);
     assert_eq!(r.shared.slot(t(5)).metrics.snapshot().active_voices, 1);
     assert_eq!(r.shared.slot(t(0)).take_peak(), (0.0, 0.0));
+}
+
+// --- Pistas SAMPLER (spec 014, T064) ---
+
+/// Sample mono de 1 s con un seno de 440 Hz.
+fn sine_sample() -> Arc<SampleBuffer> {
+    let data: Vec<f32> = (0..48_000_u32)
+        .map(|i| {
+            #[allow(clippy::cast_precision_loss)]
+            let t = i as f32 / 48_000.0;
+            (std::f32::consts::TAU * 440.0 * t).sin() * 0.5
+        })
+        .collect();
+    Arc::new(SampleBuffer::new(crate::sampler::Channels::Mono, 48_000, data.into()).unwrap())
+}
+
+#[test]
+fn a_sampler_slot_plays_its_sample_from_the_song() {
+    let mut r = rig(&[(3, TrackKind::Sampler)]);
+    r.engine.set_sample_immediate(t(3), Some(sine_sample()), 7);
+    r.song(vec![note_clip(3, 0, 3_000, 69)]);
+    r.shared.request_play(true);
+    let out = r.render(4_800);
+    // El seno empieza en 0: la primera muestra audible es la siguiente.
+    assert!(
+        first_sound(&out).is_some_and(|f| f <= 1),
+        "la nota empieza en su frame"
+    );
+    assert!(loud(&out));
+    assert_eq!(r.shared.slot(t(3)).sampler.active_sample_id(), 7);
+}
+
+#[test]
+fn a_sampler_slot_without_sample_is_silent() {
+    let mut r = rig(&[(0, TrackKind::Sampler)]);
+    r.song(vec![note_clip(0, 0, 3_000, 69)]);
+    r.shared.request_play(true);
+    assert!(!loud(&r.render(4_800)));
+}
+
+#[test]
+fn sampler_slots_follow_mute_solo_level_and_pan() {
+    let mut r = rig(&[(0, TrackKind::Sampler), (1, TrackKind::Sinte)]);
+    r.engine.set_sample_immediate(t(0), Some(sine_sample()), 1);
+    r.song(vec![note_clip(0, 0, 3_000, 69)]);
+    r.shared.request_play(true);
+    assert!(loud(&r.render(4_800)));
+    r.shared.params.set(StudioParamId::mute(t(0)), 1.0).unwrap();
+    r.render(4_800);
+    assert!(!loud(&r.render(2_400)), "MUTE calla la pista");
+    r.shared.params.set(StudioParamId::mute(t(0)), 0.0).unwrap();
+    r.shared.params.set(StudioParamId::solo(t(1)), 1.0).unwrap();
+    r.render(4_800);
+    assert!(!loud(&r.render(2_400)), "SOLO en otra pista la calla");
+    r.shared.params.set(StudioParamId::solo(t(1)), 0.0).unwrap();
+    r.shared.params.set(StudioParamId::pan(t(0)), -1.0).unwrap();
+    r.render(4_800);
+    let left = r.render(2_400);
+    assert!(left.iter().any(|f| f.l.abs() > 1e-3));
+    assert!(left.iter().all(|f| f.r.abs() < 1e-4), "PAN a la izquierda");
+    r.shared
+        .params
+        .set(StudioParamId::volume(t(0)), 0.0)
+        .unwrap();
+    r.render(4_800);
+    assert!(!loud(&r.render(2_400)), "LEVEL a 0");
+}
+
+#[test]
+fn a_sample_swap_between_blocks_reaches_the_slot_and_retires_off_the_audio() {
+    let mut r = rig(&[(2, TrackKind::Sampler)]);
+    let mut link = r.engine.take_sample_link(t(2)).unwrap();
+    assert!(
+        r.engine.take_sample_link(t(2)).is_none(),
+        "se entrega una vez"
+    );
+    let first = sine_sample();
+    link.swaps
+        .push(crate::sampler::SampleSwap {
+            buffer: Some(Arc::clone(&first)),
+            id: 1,
+        })
+        .unwrap();
+    r.render(512);
+    assert_eq!(r.shared.slot(t(2)).sampler.active_sample_id(), 1);
+    link.swaps
+        .push(crate::sampler::SampleSwap {
+            buffer: Some(sine_sample()),
+            id: 2,
+        })
+        .unwrap();
+    r.render(512);
+    r.render(512);
+    assert_eq!(r.shared.slot(t(2)).sampler.active_sample_id(), 2);
+    let retired = link.retired.pop().unwrap();
+    assert!(
+        Arc::ptr_eq(&retired, &first),
+        "el anterior vuelve por la cola de retiro"
+    );
+}
+
+#[test]
+fn sampler_parameters_follow_the_slot_store() {
+    let mut r = rig(&[(0, TrackKind::Sampler)]);
+    r.engine.set_sample_immediate(t(0), Some(sine_sample()), 1);
+    r.shared
+        .slot(t(0))
+        .sampler
+        .params
+        .set(crate::sampler::SamplerParamId::Volume, 0.0)
+        .unwrap();
+    r.engine.set_params_immediate(&r.shared.snapshot());
+    r.song(vec![note_clip(0, 0, 3_000, 69)]);
+    r.shared.request_play(true);
+    assert!(!loud(&r.render(4_800)), "VOLUME del sampler a 0");
 }

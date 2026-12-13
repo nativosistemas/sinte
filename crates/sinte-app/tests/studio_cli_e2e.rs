@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use assert_cmd::Command;
+use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
 use sinte_core::Note;
 use sinte_core::constants::TICKS_PER_BAR;
@@ -120,4 +121,92 @@ fn help_lists_the_commands() {
         .stdout(contains("render"))
         .stdout(contains("play"))
         .stdout(contains("devices"));
+}
+
+/// Proyecto de 1 compás con una pista SAMPLER que toca `sample` (spec 014, T065).
+fn sampler_project(dir: &TempDir, sample: &Path) -> PathBuf {
+    let mut p = Project::empty("Voces");
+    let mut track = TrackState::new(TrackKind::Sampler);
+    if let sinte_preset::studio::Sound::Sampler(preset) = &mut track.sound {
+        preset.sample =
+            sinte_preset::sampler::loader::SampleRef::Path(sample.to_str().unwrap().to_owned());
+    }
+    p.tracks.push(track);
+    let note = ClipNote {
+        offset: 0,
+        length: 1_920,
+        note: Note::new(60).unwrap(),
+        velocity: 100,
+    };
+    p.arrangement
+        .add(Clip::new(TrackIndex::new(0).unwrap(), 0, TICKS_PER_BAR, vec![note]).unwrap())
+        .unwrap();
+    let path = dir.path().join("voces.json");
+    std::fs::write(&path, p.to_json()).unwrap();
+    path
+}
+
+/// WAV mono de 16 bits: 0,5 s de seno a 330 Hz.
+fn sample_wav(dir: &TempDir) -> PathBuf {
+    let path = dir.path().join("voz.wav");
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 48_000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::create(&path, spec).unwrap();
+    for i in 0..24_000_u32 {
+        let v = (std::f64::consts::TAU * 330.0 * f64::from(i) / 48_000.0).sin() * 16_000.0;
+        #[allow(clippy::cast_possible_truncation)]
+        w.write_sample(v as i16).unwrap();
+    }
+    w.finalize().unwrap();
+    path
+}
+
+fn peak(path: &Path) -> f32 {
+    hound::WavReader::open(path)
+        .unwrap()
+        .samples::<f32>()
+        .map(|s| s.unwrap().abs())
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn a_sampler_track_renders_its_sample_deterministically() {
+    let dir = TempDir::new().unwrap();
+    let sample = sample_wav(&dir);
+    let song = sampler_project(&dir, &sample);
+    let (a, b) = (dir.path().join("a.wav"), dir.path().join("b.wav"));
+    for out in [&a, &b] {
+        studio()
+            .arg("render")
+            .arg(&song)
+            .arg(out)
+            .args(["--tail", "0.5"])
+            .assert()
+            .success();
+    }
+    assert_eq!(frames(&a), 4 * 24_000 + 24_000);
+    assert!(peak(&a) > 0.05, "la pista SAMPLER suena");
+    assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+}
+
+#[test]
+fn a_missing_sample_warns_and_leaves_the_track_silent() {
+    let dir = TempDir::new().unwrap();
+    let sample = sample_wav(&dir);
+    let song = sampler_project(&dir, &sample);
+    std::fs::remove_file(&sample).unwrap();
+    let out = dir.path().join("a.wav");
+    studio()
+        .arg("render")
+        .arg(&song)
+        .arg(&out)
+        .args(["--tail", "0.5"])
+        .assert()
+        .success()
+        .stderr(contains("sample_missing").and(contains("voz.wav")));
+    assert!(peak(&out) < 1e-6, "silencio");
 }

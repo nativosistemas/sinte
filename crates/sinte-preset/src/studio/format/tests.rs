@@ -209,3 +209,69 @@ fn too_many_tracks_is_rejected() {
         Err(ProjectError::Invalid(_))
     ));
 }
+
+// --- Pistas SAMPLER (spec 014, T063) ---
+
+#[test]
+fn a_sampler_track_round_trips_with_its_preset_and_sample_path() {
+    let s = shared();
+    s.slot(t(1)).set_kind(Some(TrackKind::Sampler));
+    let params = &s.slot(t(1)).sampler.params;
+    params
+        .set(sinte_core::sampler::SamplerParamId::Mode, 1.0)
+        .unwrap();
+    params
+        .set(sinte_core::sampler::SamplerParamId::Cutoff, 900.0)
+        .unwrap();
+    let path = std::env::temp_dir().join("voz.wav");
+    let sample = SampleRef::Path(path.to_str().unwrap().to_owned());
+    let mut a = Arrangement::new();
+    a.add(Clip::new(t(1), 0, TICKS_PER_BAR, vec![note(0, 60)]).unwrap())
+        .unwrap();
+    let p = Project::capture_with("Voces", &s, &a, |track| {
+        if track == t(1) {
+            sample.clone()
+        } else {
+            SampleRef::None
+        }
+    });
+    let text = p.to_json();
+    assert!(text.contains("\"kind\": \"sampler\""), "{text}");
+    assert!(text.contains("sinte-sampler-preset") && text.contains("voz.wav"));
+    let back = Project::from_json(&text).unwrap();
+    assert_eq!(back, p);
+    let refs: Vec<_> = back.sample_refs().collect();
+    assert_eq!(refs, vec![(t(0), &sample)]);
+    // Aplicar deja el tipo y los parámetros en la ranura.
+    let target = shared();
+    back.apply(&target);
+    assert_eq!(target.slot(t(0)).kind(), Some(TrackKind::Sampler));
+    let cutoff = target
+        .slot(t(0))
+        .sampler
+        .params
+        .get(sinte_core::sampler::SamplerParamId::Cutoff);
+    assert!((cutoff - 900.0).abs() < 1e-3);
+}
+
+#[test]
+fn projects_without_sampler_tracks_do_not_mention_it() {
+    let (s, a) = sample();
+    let p = Project::capture("Demo", &s, &a);
+    let text = p.to_json();
+    assert!(!text.contains("sampler"), "{text}");
+    assert_eq!(p.sample_refs().count(), 0);
+    assert_eq!(Project::from_json(&text).unwrap(), p);
+}
+
+#[test]
+fn an_invalid_sampler_sound_rejects_the_project() {
+    let text = r#"{"format":"sinte-studio-project","version":1,"name":"X","tempo":120,
+        "metronome":false,"master_volume":0.8,"clips":[],"automation":[],
+        "tracks":[{"kind":"sampler","volume":1,"pan":0,"mute":false,"solo":false,
+        "sound":{"format":"sinte-sampler-preset","version":1,"params":{},"sample":{"path":"rel.wav"}}}]}"#;
+    assert!(matches!(
+        Project::from_json(text),
+        Err(ProjectError::Sound(1, PresetError::InvalidSample(_)))
+    ));
+}

@@ -3,8 +3,8 @@
 
 use crate::layout::Layout;
 use crate::layout::studio::{
-    ADD_DRUMS, ADD_SINTE, ARRANGE_VIEW, CLEAR_AUTOMATION, DELETE, DUPLICATE, METRO, PLAY, POSITION,
-    RECORD, REDO, REMOVE_TRACK, RETURN, TEMPO_CELL, TRANSPORT, UNDO,
+    ADD_DRUMS, ADD_SAMPLER, ADD_SINTE, ARRANGE_VIEW, CLEAR_AUTOMATION, DELETE, DUPLICATE, METRO,
+    PLAY, POSITION, RECORD, REDO, REMOVE_TRACK, RETURN, TEMPO_CELL, TRANSPORT, UNDO,
 };
 use crate::panels::Hit;
 use crate::theme::{ACCENT_FX, ERROR, FONT_LABEL, OK, TEXT, WARN};
@@ -82,6 +82,7 @@ pub fn hit_rects() -> Vec<Hit> {
         (StudioParamId::TEMPO.key(), knob::hit_rect(TEMPO_CELL)),
         ("add_sinte", ADD_SINTE),
         ("add_drums", ADD_DRUMS),
+        ("add_sampler", ADD_SAMPLER),
         ("remove_track", REMOVE_TRACK),
         ("undo", UNDO),
         ("redo", REDO),
@@ -159,6 +160,26 @@ fn transport_buttons(ui: &Ui, layout: &Layout, view: TransportView) -> Option<Tr
     })
 }
 
+/// Botones «+ SINTE», «+ DRUMS» y «+ SAMPLER».
+fn add_buttons(view: TransportView) -> Vec<(Button, TransportAction)> {
+    [
+        ("add_sinte", ADD_SINTE, "+ SINTE", TrackKind::Sinte),
+        ("add_drums", ADD_DRUMS, "+ DRUMS", TrackKind::Drums),
+        ("add_sampler", ADD_SAMPLER, "+ SAMPLER", TrackKind::Sampler),
+    ]
+    .into_iter()
+    .map(|(id, rect, label, kind)| {
+        (
+            Button {
+                enabled: view.can_add,
+                ..button(id, rect, label)
+            },
+            TransportAction::AddTrack(kind),
+        )
+    })
+    .collect()
+}
+
 fn tool_buttons(ui: &Ui, layout: &Layout, view: TransportView) -> Option<TransportAction> {
     let enabled = |b: Button, on: bool| Button { enabled: on, ..b };
     let remove_label = if view.confirm_remove {
@@ -173,15 +194,8 @@ fn tool_buttons(ui: &Ui, layout: &Layout, view: TransportView) -> Option<Transpo
             view.has_track,
         )
     };
-    let mut actions = vec![
-        (
-            enabled(button("add_sinte", ADD_SINTE, "+ SINTE"), view.can_add),
-            TransportAction::AddTrack(TrackKind::Sinte),
-        ),
-        (
-            enabled(button("add_drums", ADD_DRUMS, "+ DRUMS"), view.can_add),
-            TransportAction::AddTrack(TrackKind::Drums),
-        ),
+    let mut actions = add_buttons(view);
+    actions.extend([
         (remove, TransportAction::RemoveTrack),
         (
             enabled(button("undo", UNDO, "UNDO"), view.can_undo),
@@ -206,7 +220,7 @@ fn tool_buttons(ui: &Ui, layout: &Layout, view: TransportView) -> Option<Transpo
             ),
             TransportAction::ClearAutomation,
         ),
-    ];
+    ]);
     if view.editing {
         actions.push((
             button("arrange_view", ARRANGE_VIEW, "ARRANGE"),

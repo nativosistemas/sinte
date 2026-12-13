@@ -14,6 +14,7 @@ use crate::keyboard::{KeyAction, KeyboardState};
 use crate::layout::Layout;
 use crate::layout::studio::{CANVAS_H, CANVAS_W, EDITOR, STATUS_X};
 use crate::panels::header::{self, Brand};
+use crate::sampler::{SamplerApp, SamplerContext};
 use crate::screenshot::ScreenshotPlan;
 use crate::theme::{ACCENT_LFO, BG};
 use crate::widgets::meter::MeterBallistics;
@@ -21,6 +22,7 @@ use egui::{Event, Ui};
 use sinte_core::constants::{DRUM_SEQ_VELOCITY, STUDIO_MAX_TRACKS};
 use sinte_core::studio::{RecorderConsumer, SongSender, StudioShared, TrackIndex, TrackKind};
 use sinte_core::{Note, NoteEvent, NoteSink, QueueFull};
+use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader, SampleRef, SampleStatus};
 use sinte_preset::studio::{Project, ProjectLibrary, project_library};
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -84,12 +86,16 @@ pub struct StudioContext {
     pub exporter: Option<Exporter>,
     /// Proyecto que se abre al arrancar.
     pub project: Option<Project>,
+    /// Un cargador de samples por ranura (pistas SAMPLER, spec 014), conectado ya a su motor
+    /// o a la espera de él.
+    pub samplers: Vec<Arc<SampleLoader>>,
 }
 
 /// Panel incrustado de una pista.
 enum Editor {
     Sinte(Box<SinteApp>),
     Drums(Box<DrumsApp>),
+    Sampler(Box<SamplerApp>),
 }
 
 impl Editor {
@@ -97,12 +103,15 @@ impl Editor {
         match self {
             Self::Sinte(app) => app.show(ui),
             Self::Drums(app) => app.show(ui),
+            Self::Sampler(app) => app.show(ui),
         }
     }
 
     fn release(&mut self) {
-        if let Self::Sinte(app) = self {
-            app.release_all_notes();
+        match self {
+            Self::Sinte(app) => app.release_all_notes(),
+            Self::Sampler(app) => app.release_all_notes(),
+            Self::Drums(_) => {}
         }
     }
 }
@@ -132,6 +141,7 @@ pub struct StudioApp {
     dirty: bool,
     dirty_checked_at: f64,
     editors: Vec<Option<(TrackKind, Editor)>>,
+    samplers: Vec<Arc<SampleLoader>>,
     view: View,
     keyboard: KeyboardState,
     focused: bool,
@@ -168,6 +178,7 @@ impl StudioApp {
             dirty: false,
             dirty_checked_at: 0.0,
             editors: (0..STUDIO_MAX_TRACKS).map(|_| None).collect(),
+            samplers: ctx.samplers,
             view: View::Arrange,
             keyboard: KeyboardState::default(),
             focused: true,
@@ -197,6 +208,7 @@ impl StudioApp {
         self.shared.request_play(false);
         self.shared.request_record(false);
         let arrangement = project.apply(&self.shared);
+        self.load_samples(&project);
         tracing::info!(
             event = "studio_project_loaded",
             name = %project.name,
@@ -217,9 +229,42 @@ impl StudioApp {
         self.dirty = false;
     }
 
+    fn loader(&self, track: TrackIndex) -> Option<&Arc<SampleLoader>> {
+        self.samplers.get(track.get())
+    }
+
+    /// Carga (en este hilo, < 1 s cada uno) el sample de cada pista SAMPLER del proyecto y
+    /// descarga el de las demás ranuras. Un sample que falla deja la pista en silencio con el
+    /// aviso en su panel EDIT (FR-1463).
+    fn load_samples(&self, project: &Project) {
+        let mut wanted: Vec<Option<&SampleRef>> = vec![None; self.samplers.len()];
+        for (track, sample) in project.sample_refs() {
+            if let Some(slot) = wanted.get_mut(track.get()) {
+                *slot = Some(sample);
+            }
+        }
+        for (loader, sample) in self.samplers.iter().zip(wanted) {
+            match sample {
+                // Ya cargado (al arrancar, antes que el audio): no se relee.
+                Some(sample)
+                    if loader.source() == *sample
+                        && matches!(loader.status(), SampleStatus::Ready(_)) => {}
+                Some(sample) => {
+                    let _ = loader.load_now(sample, LoadOrigin::Project);
+                }
+                None if loader.source() != SampleRef::None => {
+                    let _ = loader.load_now(&SampleRef::None, LoadOrigin::Project);
+                }
+                None => {}
+            }
+        }
+    }
+
     fn capture(&self) -> Project {
         let name = self.project_name.clone().unwrap_or_default();
-        Project::capture(name, &self.shared, self.session.arrangement())
+        Project::capture_with(name, &self.shared, self.session.arrangement(), |t| {
+            self.loader(t).map_or(SampleRef::None, |l| l.source())
+        })
     }
 
     fn check_dirty(&mut self, now: f64) {
@@ -389,9 +434,18 @@ impl StudioApp {
             }
             TransportAction::ToggleRecord => self.toggle_record(now),
             TransportAction::AddTrack(kind) => {
-                if let Some(slot) = session::add_track(&shared, kind)
-                    .and_then(|track| self.editors.get_mut(track.get()))
+                let added = session::add_track(&shared, kind);
+                if let Some(track) = added
+                    && kind == TrackKind::Sampler
+                    && let (Some(loader), sinte_preset::studio::Sound::Sampler(init)) = (
+                        self.loader(track),
+                        sinte_preset::studio::Sound::default_for(kind),
+                    )
                 {
+                    // Una pista SAMPLER nueva empieza en «Init» (seno de fábrica).
+                    loader.apply_preset(&init, &shared.slot(track).sampler.params);
+                }
+                if let Some(slot) = added.and_then(|track| self.editors.get_mut(track.get())) {
                     *slot = None;
                 }
             }
@@ -446,6 +500,12 @@ impl StudioApp {
         }
         if let Some(slot) = self.editors.get_mut(track.get()) {
             *slot = None;
+        }
+        if self.shared.slot(track).kind() == Some(TrackKind::Sampler)
+            && let Some(loader) = self.loader(track)
+        {
+            // La ranura queda libre: su sample se suelta (en el hilo del cargador).
+            loader.request(SampleRef::None);
         }
         session::remove_track(&self.shared, &mut self.session, track);
     }
@@ -508,7 +568,8 @@ impl StudioApp {
             .selected()
             .and_then(|t| self.shared.slot(t).kind());
         match kind {
-            Some(TrackKind::Sinte) => match self.keyboard.on_key(key, pressed) {
+            Some(TrackKind::Sinte | TrackKind::Sampler) => match self.keyboard.on_key(key, pressed)
+            {
                 Some(KeyAction::NoteOn(note)) => {
                     self.send(NoteEvent::note_on(note, KEYBOARD_VELOCITY));
                 }
@@ -556,6 +617,21 @@ impl StudioApp {
                     .presets_dir
                     .as_deref()
                     .map(sinte_preset::drums::drum_library),
+            }))),
+            TrackKind::Sampler => Editor::Sampler(Box::new(SamplerApp::new(SamplerContext {
+                shared: Arc::clone(&slot.sampler),
+                loader: self
+                    .loader(track)
+                    .map_or_else(|| Arc::new(SampleLoader::detached()), Arc::clone),
+                notes,
+                audio_device: self.audio_device.clone(),
+                midi_port: self.midi_port.clone(),
+                screenshot: None,
+                presets: self
+                    .presets_dir
+                    .as_deref()
+                    .map(sinte_preset::sampler::sampler_library),
+                accept_drops: true,
             }))),
         }
     }

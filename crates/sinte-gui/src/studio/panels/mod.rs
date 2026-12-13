@@ -5,7 +5,7 @@ pub mod mixer;
 pub mod tracks;
 pub mod transport;
 
-use crate::theme::{ACCENT_FILTER, ACCENT_OSC};
+use crate::theme::{ACCENT_FILTER, ACCENT_LFO, ACCENT_OSC};
 use egui::Color32;
 use sinte_core::studio::{TrackIndex, TrackKind};
 
@@ -14,6 +14,7 @@ pub const fn kind_accent(kind: TrackKind) -> Color32 {
     match kind {
         TrackKind::Sinte => ACCENT_OSC,
         TrackKind::Drums => ACCENT_FILTER,
+        TrackKind::Sampler => ACCENT_LFO,
     }
 }
 
@@ -31,5 +32,10 @@ mod tests {
         let t = TrackIndex::new(1).unwrap();
         assert_eq!(track_name(t, TrackKind::Drums), "DRUMS 2");
         assert_ne!(kind_accent(TrackKind::Sinte), kind_accent(TrackKind::Drums));
+        assert_ne!(
+            kind_accent(TrackKind::Sampler),
+            kind_accent(TrackKind::Drums)
+        );
+        assert_eq!(track_name(t, TrackKind::Sampler), "SAMPLER 2");
     }
 }
