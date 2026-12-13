@@ -5,7 +5,7 @@
 //! una referencia en el hilo de audio.
 
 use super::buffer::SampleBuffer;
-use super::params::{AmpParams, PlaybackParams, SamplerParams};
+use super::params::{AmpParams, PlayMode, PlaybackParams, SamplerParams};
 use super::region::SampleRegion;
 use crate::constants::{SAMPLER_DECLICK_MS, SAMPLER_VELOCITY_RANGE_DB};
 use crate::envelope::AdsrEnvelope;
@@ -33,6 +33,39 @@ struct Fade {
     total: u16,
 }
 
+impl Fade {
+    fn new(frames: u16) -> Self {
+        let frames = frames.max(1);
+        Self {
+            remaining: frames,
+            total: frames,
+        }
+    }
+
+    /// Ganancia actual (1 → 0).
+    fn gain(self) -> f32 {
+        f32::from(self.remaining) / f32::from(self.total)
+    }
+}
+
+/// Lectura que se abandona con un fundido cruzado corto cuando el loop cambia de sitio y la
+/// posición no puede seguir de forma continua (research R6, R7).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Jump {
+    pos: SamplePos,
+    fade: Fade,
+}
+
+/// Convierte un frame `u32` en índice.
+fn index_of(frame: u32) -> usize {
+    usize::try_from(frame).unwrap_or(usize::MAX)
+}
+
+/// Mezcla lineal de dos frames: `a·(1 − t) + b·t`.
+fn mix(a: StereoFrame, b: StereoFrame, t: f32) -> StereoFrame {
+    StereoFrame::new(a.l + (b.l - a.l) * t, a.r + (b.r - a.r) * t)
+}
+
 /// Lector de un sample: posición Q32.32, incremento y región.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Reader {
@@ -41,6 +74,7 @@ pub struct Reader {
     increment: u64,
     region: SampleRegion,
     fade: Option<Fade>,
+    jump: Option<Jump>,
 }
 
 impl Reader {
@@ -52,6 +86,7 @@ impl Reader {
             increment,
             region,
             fade: None,
+            jump: None,
         }
     }
 
@@ -65,6 +100,11 @@ impl Reader {
         self.pos
     }
 
+    /// Región vigente (se recalcula en cada vuelta del loop).
+    pub const fn region(&self) -> SampleRegion {
+        self.region
+    }
+
     /// Cambia el incremento (afinación en vivo).
     pub const fn set_increment(&mut self, increment: u64) {
         self.increment = increment;
@@ -73,19 +113,15 @@ impl Reader {
     /// Empieza un fundido a 0 en `frames` frames de salida (si ya hay uno más corto, se
     /// conserva).
     pub fn start_fade(&mut self, frames: u16) {
-        let frames = frames.max(1);
-        if self.fade.is_none_or(|f| f.remaining > frames) {
-            self.fade = Some(Fade {
-                remaining: frames,
-                total: frames,
-            });
+        let fade = Fade::new(frames);
+        if self.fade.is_none_or(|f| f.remaining > fade.remaining) {
+            self.fade = Some(fade);
         }
     }
 
     /// `true` si ya no va a sonar más (llegó al final de la región o terminó su fundido).
     pub fn is_finished(&self) -> bool {
-        let end = usize::try_from(self.region.end).unwrap_or(usize::MAX);
-        self.pos.frame() >= end || self.fade.is_some_and(|f| f.remaining == 0)
+        self.pos.frame() >= index_of(self.region.end) || self.fade.is_some_and(|f| f.remaining == 0)
     }
 
     /// Frames de salida que faltan para llegar al final de la región (saturado a `u16`).
@@ -98,13 +134,68 @@ impl Reader {
         u16::try_from(left).unwrap_or(u16::MAX)
     }
 
+    /// Frame interpolado en `pos`. En LOOP, el frame que sigue a LOOP END − 1 es LOOP START;
+    /// si no, más allá del final de la región hay silencio.
+    fn read(&self, buffer: &SampleBuffer, pos: SamplePos, looping: bool) -> StereoFrame {
+        let index = pos.frame();
+        let a = buffer.frame(index);
+        let next = index.saturating_add(1);
+        let b = if looping && next == index_of(self.region.loop_end) {
+            buffer.frame(index_of(self.region.loop_start))
+        } else if next < index_of(self.region.end) {
+            buffer.frame(next)
+        } else {
+            StereoFrame::SILENCE
+        };
+        mix(a, b, pos.fraction())
+    }
+
+    /// Al llegar a LOOP END: vuelve `loop_len` frames atrás (conservando la fracción) y
+    /// recalcula la región con los parámetros actuales. Si las marcas se movieron y la
+    /// posición ya no cae dentro del loop nuevo, salta a LOOP START con un fundido cruzado
+    /// de `declick` frames desde la lectura anterior.
+    fn wrap(&mut self, frames: u32, playback: &PlaybackParams, declick: u16) {
+        let old = self.region;
+        if self.pos.frame() < index_of(old.loop_end) {
+            return;
+        }
+        let back = self.pos.retreated(old.loop_end - old.loop_start);
+        let new = SampleRegion::new(playback, frames);
+        let at = back.frame();
+        let continuous = at >= index_of(new.start) && at < index_of(new.loop_end - new.xfade);
+        if new == old || continuous {
+            self.pos = if at < index_of(new.loop_end) {
+                back
+            } else {
+                // Loop más corto que un paso (sample diminuto y nota muy aguda).
+                back.at_frame(new.loop_start)
+            };
+        } else {
+            self.jump = Some(Jump {
+                pos: back,
+                fade: Fade::new(declick),
+            });
+            self.pos = back.at_frame(new.loop_start);
+        }
+        self.region = new;
+    }
+
     /// Siguiente frame con interpolación lineal, o `None` cuando el lector terminó. En
-    /// ONE-SHOT se funde a 0 en los últimos `declick` frames antes del final. RT.
-    pub fn next(&mut self, buffer: Option<&SampleBuffer>, declick: u16) -> Option<StereoFrame> {
+    /// ONE-SHOT se funde a 0 en los últimos `declick` frames antes de END; en LOOP da la
+    /// vuelta en LOOP END con el crossfade de research R6. RT.
+    pub fn next(
+        &mut self,
+        buffer: Option<&SampleBuffer>,
+        declick: u16,
+        playback: &PlaybackParams,
+    ) -> Option<StereoFrame> {
         let buffer = buffer?;
+        let looping = playback.mode == PlayMode::Loop;
+        if looping {
+            self.wrap(buffer.frames(), playback, declick);
+        }
         let index = self.pos.frame();
-        let end = usize::try_from(self.region.end).unwrap_or(usize::MAX);
-        if index >= end {
+        if index >= index_of(self.region.end) {
             return None;
         }
         let mut gain = 1.0;
@@ -112,25 +203,39 @@ impl Reader {
             if fade.remaining == 0 {
                 return None;
             }
-            gain = f32::from(fade.remaining) / f32::from(fade.total);
+            gain = fade.gain();
             fade.remaining -= 1;
         }
         let declick = declick.max(1);
-        let until_end = self.frames_until_end();
-        if until_end < declick {
-            gain *= f32::from(until_end) / f32::from(declick);
+        if !looping {
+            let until_end = self.frames_until_end();
+            if until_end < declick {
+                gain *= f32::from(until_end) / f32::from(declick);
+            }
         }
-        let a = buffer.frame(index);
-        let b = index
-            .checked_add(1)
-            .filter(|next| *next < end)
-            .map_or(StereoFrame::SILENCE, |next| buffer.frame(next));
-        let t = self.pos.fraction();
+        let mut frame = self.read(buffer, self.pos, looping);
+        let r = self.region;
+        if looping && r.xfade > 0 {
+            let from = r.loop_end - r.xfade;
+            if index >= index_of(from) {
+                let t = self.pos.progress(from, r.xfade);
+                let before = self.pos.retreated(r.loop_end - r.loop_start);
+                frame = mix(frame, self.read(buffer, before, true), t);
+            }
+        }
+        if let Some(jump) = &mut self.jump {
+            let old = buffer.frame(jump.pos.frame());
+            let old_next = buffer.frame(jump.pos.frame().saturating_add(1));
+            let old = mix(old, old_next, jump.pos.fraction());
+            frame = mix(frame, old, jump.fade.gain());
+            jump.pos = jump.pos.advanced(self.increment);
+            jump.fade.remaining -= 1;
+            if jump.fade.remaining == 0 {
+                self.jump = None;
+            }
+        }
         self.pos = self.pos.advanced(self.increment);
-        Some(StereoFrame::new(
-            (a.l + (b.l - a.l) * t) * gain,
-            (a.r + (b.r - a.r) * t) * gain,
-        ))
+        Some(StereoFrame::new(frame.l * gain, frame.r * gain))
     }
 }
 
@@ -343,7 +448,7 @@ impl SamplerVoice {
                     SampleSlot::Current => current,
                     SampleSlot::Previous => previous,
                 };
-                if let Some(frame) = r.next(buffer, declick) {
+                if let Some(frame) = r.next(buffer, declick, &self.playback) {
                     raw.l += frame.l;
                     raw.r += frame.r;
                 }
@@ -390,6 +495,10 @@ mod tests {
         SampleBuffer::new(Channels::Mono, 48_000, values.to_vec().into()).unwrap()
     }
 
+    fn one_shot() -> PlaybackParams {
+        SamplerParams::default().playback
+    }
+
     fn sr() -> SampleRate {
         SampleRate::for_render(48_000).unwrap()
     }
@@ -400,7 +509,7 @@ mod tests {
         // Incremento de un cuarto de frame.
         let mut reader = Reader::new(SampleSlot::Current, SampleRegion::whole(4), 1 << 30);
         let got: Vec<f32> = (0..3)
-            .map(|_| reader.next(Some(&b), 1).unwrap().l)
+            .map(|_| reader.next(Some(&b), 1, &one_shot()).unwrap().l)
             .collect();
         assert_eq!(got, vec![0.0, 0.25, 0.5]);
     }
@@ -410,17 +519,18 @@ mod tests {
         let b = buffer(&[0.5, 0.5, 0.5]);
         let mut reader = Reader::new(SampleSlot::Current, SampleRegion::whole(3), 1 << 32);
         for _ in 0..3 {
-            assert!(reader.next(Some(&b), 1).is_some());
+            assert!(reader.next(Some(&b), 1, &one_shot()).is_some());
         }
-        assert_eq!(reader.next(Some(&b), 1), None);
-        assert_eq!(reader.next(None, 1), None);
+        assert_eq!(reader.next(Some(&b), 1, &one_shot()), None);
+        assert_eq!(reader.next(None, 1, &one_shot()), None);
     }
 
     #[test]
     fn one_shot_fades_before_end() {
         let b = buffer(&[1.0; 100]);
         let mut reader = Reader::new(SampleSlot::Current, SampleRegion::whole(100), 1 << 32);
-        let out: Vec<f32> = std::iter::from_fn(|| reader.next(Some(&b), 10).map(|f| f.l)).collect();
+        let out: Vec<f32> =
+            std::iter::from_fn(|| reader.next(Some(&b), 10, &one_shot()).map(|f| f.l)).collect();
         assert_eq!(out.len(), 100);
         assert!((out[50] - 1.0).abs() < f32::EPSILON);
         assert!(out[99] < 0.11);
@@ -432,7 +542,8 @@ mod tests {
         let b = buffer(&[1.0; 100]);
         let mut reader = Reader::new(SampleSlot::Current, SampleRegion::whole(100), 1 << 32);
         reader.start_fade(4);
-        let out: Vec<f32> = std::iter::from_fn(|| reader.next(Some(&b), 1).map(|f| f.l)).collect();
+        let out: Vec<f32> =
+            std::iter::from_fn(|| reader.next(Some(&b), 1, &one_shot()).map(|f| f.l)).collect();
         assert_eq!(out, vec![1.0, 0.75, 0.5, 0.25]);
     }
 

@@ -125,6 +125,10 @@ Cada decisión: **Decisión** · **Por qué** · **Alternativas descartadas**.
     marcas y duplica memoria.
 - **Consecuencia documentada**: si LOOP START = START, `xf = 0` y el salto puede oírse. El panel lo
   indica con el valor efectivo del crossfade.
+- **Marcas movidas mientras suena (fase 6)**: la región se recalcula en cada vuelta. Si la posición
+  tras la vuelta ya no cae dentro del loop nuevo (antes de su crossfade), el lector salta a LOOP START
+  y funde la lectura anterior en `SAMPLER_DECLICK_MS` (fundido cruzado dentro del propio lector, como
+  la cola de research R7). Lo comprueba `sampler_loop.rs` (e).
 
 ## R7. Declick: voz con lector de cola
 

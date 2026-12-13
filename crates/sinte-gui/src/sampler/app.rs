@@ -14,7 +14,9 @@ use crate::theme::{ACCENT_LFO, BG};
 use crate::widgets::meter::MeterBallistics;
 use crate::widgets::wave::WaveMarks;
 use egui::Ui;
-use sinte_core::sampler::{PlayMode, SamplerShared};
+use sinte_core::phase::frame_to_fraction;
+use sinte_core::sampler::region::SampleRegion;
+use sinte_core::sampler::{PlayMode, PlaybackParams, SamplerShared};
 use sinte_core::{NoteSink, ParamSource};
 use sinte_preset::sampler::loader::{SampleInfo, SampleLoader, SampleStatus};
 use std::sync::Arc;
@@ -28,6 +30,19 @@ pub const BRAND: Brand = Brand {
 
 /// Teclado en pantalla del sampler.
 pub const SAMPLER_PAD: PadGeometry = PadGeometry::new(KEYBOARD);
+
+/// Marcas de la región que de verdad suena (corregida, research R6) sobre `frames` frames.
+pub fn effective_marks(playback: &PlaybackParams, frames: u32) -> WaveMarks {
+    let r = SampleRegion::new(playback, frames);
+    let at = |frame| frame_to_fraction(frame, frames);
+    WaveMarks {
+        start: at(r.start),
+        end: at(r.end),
+        loop_start: at(r.loop_start),
+        loop_end: at(r.loop_end),
+        looping: playback.mode == PlayMode::Loop,
+    }
+}
 
 /// Dependencias inyectadas en el panel.
 pub struct SamplerContext {
@@ -88,13 +103,8 @@ impl SamplerApp {
 
     fn marks(&self) -> WaveMarks {
         let p = self.ctx.shared.snapshot().playback;
-        WaveMarks {
-            start: p.start,
-            end: p.end,
-            loop_start: p.loop_start,
-            loop_end: p.loop_end,
-            looping: p.mode == PlayMode::Loop,
-        }
+        let frames = self.current.as_ref().map_or(0, |info| info.frames);
+        effective_marks(&p, frames)
     }
 
     /// Dibuja un frame del panel y atiende su entrada.
@@ -138,7 +148,8 @@ impl SamplerApp {
             self.request(&path);
         }
         let store = &shared.params;
-        playback::show(ui, &layout, store);
+        let frames = self.current.as_ref().map(|info| info.frames);
+        playback::show(ui, &layout, store, &shared.snapshot().playback, frames);
         amp::show(ui, &layout, store);
         filter::show(ui, &layout, store);
         output::show(ui, &layout, store, self.meter.levels());
@@ -205,14 +216,6 @@ mod tests {
         }
     }
 
-    /// Controles de la Historia 4 (MODE y loop): huecos reservados, sin control todavía.
-    const PENDING_STORY_4: [SamplerParamId; 4] = [
-        SamplerParamId::Mode,
-        SamplerParamId::LoopStart,
-        SamplerParamId::LoopEnd,
-        SamplerParamId::Crossfade,
-    ];
-
     #[test]
     fn every_parameter_has_exactly_one_control() {
         let names: Vec<&str> = all_hits()
@@ -223,8 +226,19 @@ mod tests {
         assert!(names.contains(&"load"), "LOAD está en hit_rects()");
         for id in SamplerParamId::ALL {
             let count = names.iter().filter(|n| **n == id.key()).count();
-            let expected = usize::from(!PENDING_STORY_4.contains(&id));
-            assert_eq!(count, expected, "{id:?}");
+            assert_eq!(count, 1, "{id:?}");
         }
+    }
+
+    #[test]
+    fn wave_marks_show_the_corrected_region() {
+        let mut p = sinte_core::sampler::SamplerParams::default().playback;
+        p.start = 0.6;
+        p.end = 0.3;
+        let m = effective_marks(&p, 1_000);
+        assert!((m.start - 0.6).abs() < 1e-6 && (m.end - 0.664).abs() < 1e-6);
+        assert!(!m.looping);
+        p.mode = PlayMode::Loop;
+        assert!(effective_marks(&p, 1_000).looping);
     }
 }

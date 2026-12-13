@@ -156,12 +156,12 @@ saltos en cada vuelta (Historia 4, SC-1405).
 
 ### Tests
 
-- [ ] T042 [P] [US4] Test de integración `crates/sinte-core/tests/sampler_loop.rs`: (a) con MODE LOOP y una nota de 5 s, la salida no llega a silencio antes del Note Off; (b) cada vuelta salta a LOOP START conservando la fracción (posición comprobada con un sample rampa); (c) SC-1405: en 10 s de nota con CROSSFADE > 0 sobre un sample de ruido filtrado, el salto máximo entre muestras de la salida no supera el salto máximo dentro del propio sample; (d) tras el Note Off el loop sigue durante el release y después la voz queda `Idle`; (e) mover LOOP START y LOOP END mientras suena no produce saltos mayores que en (c); (f) con LOOP START = START, el crossfade efectivo es 0 y no hay lecturas fuera del sample.
+- [x] T042 [P] [US4] Test de integración `crates/sinte-core/tests/sampler_loop.rs`: (a) con MODE LOOP y una nota de 5 s, la salida no llega a silencio antes del Note Off; (b) cada vuelta salta a LOOP START conservando la fracción (posición comprobada con un sample rampa); (c) SC-1405: en 10 s de nota con CROSSFADE > 0 sobre un sample de ruido filtrado, el salto máximo entre muestras de la salida no supera el salto máximo dentro del propio sample; (d) tras el Note Off el loop sigue durante el release y después la voz queda `Idle`; (e) mover LOOP START y LOOP END mientras suena no produce saltos mayores que en (c); (f) con LOOP START = START, el crossfade efectivo es 0 y no hay lecturas fuera del sample.
 
 ### Implementación
 
-- [ ] T043 [US4] Implementar el loop y el crossfade de research R6 en `crates/sinte-core/src/sampler/voice.rs`: salto `pos −= loop_len`, mezcla `(1 − t)·s(pos) + t·s(pos − loop_len)` en los últimos `xfade` frames y recálculo de `SampleRegion` en cada vuelta (T042 en verde).
-- [ ] T044 [US4] Completar el panel PLAYBACK con MODE (`Segmented`), LOOP START, LOOP END y CROSSFADE en `crates/sinte-gui/src/sampler/panels/playback.rs`, mostrando el crossfade **efectivo** en su valor; marcas de LOOP START/END y tramo sombreado en `WaveView`; el test de interfaz de T041 sigue en verde.
+- [x] T043 [US4] Implementar el loop y el crossfade de research R6 en `crates/sinte-core/src/sampler/voice.rs`: salto `pos −= loop_len`, mezcla `(1 − t)·s(pos) + t·s(pos − loop_len)` en los últimos `xfade` frames y recálculo de `SampleRegion` en cada vuelta (T042 en verde).
+- [x] T044 [US4] Completar el panel PLAYBACK con MODE (`Segmented`), LOOP START, LOOP END y CROSSFADE en `crates/sinte-gui/src/sampler/panels/playback.rs`, mostrando el crossfade **efectivo** en su valor; marcas de LOOP START/END y tramo sombreado en `WaveView`; el test de interfaz de T041 sigue en verde.
 
 **Checkpoint**: Historias 1–4 funcionan.
 

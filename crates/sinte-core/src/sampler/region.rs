@@ -83,6 +83,17 @@ impl SampleRegion {
         }
     }
 
+    /// Crossfade efectivo, como fracción del loop (`0..=0,5`): lo que de verdad suena tras las
+    /// correcciones (research R6, «consecuencia documentada»).
+    pub fn crossfade_fraction(&self) -> f64 {
+        let len = self.loop_end - self.loop_start;
+        if len == 0 {
+            0.0
+        } else {
+            f64::from(self.xfade) / f64::from(len)
+        }
+    }
+
     /// Frames de la región.
     pub const fn len(&self) -> u32 {
         self.end - self.start
@@ -177,6 +188,15 @@ mod tests {
         assert_eq!(r.xfade, 30);
         let r = SampleRegion::new(&playback(0.0, 1.0, 0.0, 1.0, 0.5), 1_000);
         assert_eq!(r.xfade, 0);
+    }
+
+    #[test]
+    fn effective_crossfade_is_reported_as_a_fraction_of_the_loop() {
+        let r = SampleRegion::new(&playback(0.0, 1.0, 0.5, 0.9, 0.1), 1_000);
+        assert!((r.crossfade_fraction() - 0.1).abs() < 1e-9);
+        let r = SampleRegion::new(&playback(0.0, 1.0, 0.03, 0.9, 1.0), 1_000);
+        assert!((r.crossfade_fraction() - 30.0 / 870.0).abs() < 1e-9);
+        assert!(SampleRegion::whole(0).crossfade_fraction().abs() < 1e-12);
     }
 
     fn fraction() -> impl Strategy<Value = f32> {

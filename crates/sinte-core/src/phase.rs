@@ -105,6 +105,32 @@ impl SamplePos {
         Self(self.0.saturating_add(increment))
     }
 
+    /// Retrocede `frames` frames enteros (conserva la fracción); satura en 0.
+    #[must_use]
+    pub const fn retreated(self, frames: u32) -> Self {
+        Self(self.0.saturating_sub(Self::from_frame(frames).0))
+    }
+
+    /// La misma fracción en el frame `frame`.
+    #[must_use]
+    pub const fn at_frame(self, frame: u32) -> Self {
+        Self(Self::from_frame(frame).0 | (self.0 & 0xFFFF_FFFF))
+    }
+
+    /// Avance dentro del tramo `[from, from + len)`, en `[0, 1]` (0 antes, 1 después). Con
+    /// `len = 0` vale 1.
+    pub fn progress(self, from: u32, len: u32) -> f32 {
+        if len == 0 {
+            return 1.0;
+        }
+        let done = self.0.saturating_sub(Self::from_frame(from).0);
+        // Cociente en `f64`: `done` y `len · 2³²` caben con la precisión necesaria (< 2⁵³ en
+        // todo sample admitido), y el resultado está en `[0, 1]`.
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let t = (done as f64 / (f64::from(len) * PHASE_SCALE)).min(1.0) as f32;
+        t
+    }
+
     /// Frame entero de la posición.
     pub fn frame(self) -> usize {
         usize::try_from(self.0 >> 32).unwrap_or(usize::MAX)
@@ -132,6 +158,18 @@ pub fn sample_increment(ratio: f64) -> u64 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let inc = (ratio * PHASE_SCALE).round() as u64;
     inc
+}
+
+/// Fracción `0..=1` que ocupa el frame `frame` en un sample de `frames` frames (inversa de
+/// [`fraction_to_frame`]; para dibujar las marcas). Con `frames = 0` vale 0.
+pub fn frame_to_fraction(frame: u32, frames: u32) -> f32 {
+    if frames == 0 {
+        return 0.0;
+    }
+    // Cociente en `[0, 1]` (frame ≤ frames en todo uso); `f32` basta para dibujar.
+    #[allow(clippy::cast_possible_truncation)]
+    let fraction = (f64::from(frame.min(frames)) / f64::from(frames)) as f32;
+    fraction
 }
 
 /// Frame que corresponde a una fracción `0..=1` de un sample de `frames` frames:
@@ -189,6 +227,21 @@ mod tests {
                 );
             }
         }
+        let pos = SamplePos::from_frame(10).advanced(1 << 31);
+        assert_eq!(pos.retreated(4), SamplePos::from_frame(6).advanced(1 << 31));
+        assert_eq!(pos.retreated(40), SamplePos(0));
+        assert_eq!(pos.at_frame(3), SamplePos::from_frame(3).advanced(1 << 31));
+        assert!((pos.progress(10, 2) - 0.25).abs() < 1e-6);
+        assert!(pos.progress(20, 2).abs() < 1e-6);
+        assert!((pos.progress(0, 4) - 1.0).abs() < 1e-6);
+        assert!((pos.progress(10, 0) - 1.0).abs() < 1e-6);
+        assert!((frame_to_fraction(250, 1_000) - 0.25).abs() < 1e-6);
+        assert!((frame_to_fraction(2_000, 1_000) - 1.0).abs() < 1e-6);
+        assert!(frame_to_fraction(5, 0).abs() < 1e-6);
+        assert_eq!(
+            fraction_to_frame(frame_to_fraction(48_123, 96_000), 96_000),
+            48_123
+        );
         let almost = SamplePos((7 << 32) | 0xFFFF_FFFF);
         assert_eq!(almost.frame(), 7);
         assert!(almost.fraction() < 1.0);

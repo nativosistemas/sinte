@@ -80,6 +80,20 @@ impl<P: ParamTable> Knob<P> {
         cell: DesignRect,
         accent: Color32,
     ) -> Response {
+        self.show_with_text(ui, layout, store, cell, accent, None)
+    }
+
+    /// Como [`Knob::show`], pero con un texto de valor propio (p. ej. el crossfade efectivo
+    /// del sampler); `None` usa el formato del parámetro.
+    pub fn show_with_text(
+        &self,
+        ui: &Ui,
+        layout: &Layout,
+        store: &ParamStoreOf<P>,
+        cell: DesignRect,
+        accent: Color32,
+        value_text: Option<String>,
+    ) -> Response {
         let spec = self.param.spec();
         let id = ui.scope_id().with(("knob", self.param.key()));
         let response = ui.interact(
@@ -116,7 +130,7 @@ impl<P: ParamTable> Knob<P> {
             layout,
             (cx, cell.y + VALUE_DY),
             Align2::CENTER_CENTER,
-            format_value(spec, value),
+            value_text.unwrap_or_else(|| format_value(spec, value)),
             FONT_VALUE,
             if active { accent } else { TEXT },
         );

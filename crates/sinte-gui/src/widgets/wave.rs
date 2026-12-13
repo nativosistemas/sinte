@@ -1,8 +1,8 @@
 //! Vista de la forma de onda del sampler (`WaveView`, spec 014, justificada en el plan).
 //!
 //! Solo muestra: no tiene zona interactiva (no entra en `hit_rects()`). Dibuja los pares
-//! mínimo/máximo del resumen del sample, las marcas START, END, LOOP START y LOOP END y, en
-//! modo LOOP, el tramo de loop sombreado. Las marcas se mueven con sus perillas (FR-1451).
+//! mínimo/máximo del resumen del sample, las marcas START y END y, en modo LOOP, LOOP START,
+//! LOOP END y el tramo de loop sombreado. Las marcas se mueven con sus perillas (FR-1451).
 
 use crate::layout::{DesignRect, Layout};
 use crate::theme::{RADIUS_CONTROL, TEXT_DIM, WAVE_BG, WAVE_LOOP_ALPHA, WAVE_MARK_W};
@@ -62,7 +62,17 @@ pub fn show(
     }
     if let Some(m) = marks {
         let stroke = Stroke::new(layout.len(WAVE_MARK_W), accent);
-        for f in [m.start, m.end, m.loop_start, m.loop_end] {
+        // Las marcas del loop solo cuentan en LOOP.
+        let loop_marks = if m.looping {
+            [Some(m.loop_start), Some(m.loop_end)]
+        } else {
+            [None, None]
+        };
+        for f in [Some(m.start), Some(m.end)]
+            .into_iter()
+            .chain(loop_marks)
+            .flatten()
+        {
             let x = x_at(inner, f);
             painter.line_segment(
                 [layout.pos(x, inner.y), layout.pos(x, inner.bottom())],
