@@ -34,7 +34,8 @@ pub const TYPE: DesignRect =
 pub const PLOT: DesignRect =
     DesignRect::new(ZONE.x + TYPE_W + 8.0, ZONE.y, ZONE.w - TYPE_W - 8.0, ZONE.h);
 
-const TYPE_NAMES: [&str; 3] = ["LP", "BP", "HP"];
+/// Nombres de los modos del filtro, en orden de índice (también los usa el sampler).
+pub const TYPE_NAMES: [&str; 3] = ["LP", "BP", "HP"];
 
 /// Perillas del filtro.
 pub const KNOBS: [Knob; 4] = [

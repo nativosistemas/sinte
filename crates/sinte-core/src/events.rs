@@ -27,7 +27,48 @@ impl Note {
     pub const fn value(self) -> u8 {
         self.0
     }
+
+    /// Nombre con octava, con C4 = 60 («C4», «F#2», «C-1»).
+    pub fn name(self) -> String {
+        let pitch = NOTE_NAMES
+            .get(usize::from(self.0 % 12))
+            .copied()
+            .unwrap_or("?");
+        let octave = i16::from(self.0 / 12) - 1;
+        format!("{pitch}{octave}")
+    }
+
+    /// Nota a partir de su nombre («C4», «f#2», «Db3», «C-1»), sin distinguir mayúsculas.
+    pub fn from_name(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let mut chars = text.chars();
+        let letter = chars.next()?.to_ascii_uppercase();
+        let base: i16 = match letter {
+            'C' => 0,
+            'D' => 2,
+            'E' => 4,
+            'F' => 5,
+            'G' => 7,
+            'A' => 9,
+            'B' => 11,
+            _ => return None,
+        };
+        let rest = chars.as_str();
+        let (shift, octave) = match rest.chars().next()? {
+            '#' => (1, rest.get(1..)?),
+            'b' => (-1, rest.get(1..)?),
+            _ => (0, rest),
+        };
+        let octave: i16 = octave.parse().ok()?;
+        let value = (octave + 1) * 12 + base + shift;
+        u8::try_from(value).ok().and_then(Self::new)
+    }
 }
+
+/// Nombres de los doce semitonos, con sostenidos.
+const NOTE_NAMES: [&str; 12] = [
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+];
 
 /// Evento de nota.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,6 +174,23 @@ mod tests {
 
     fn n(v: u8) -> Note {
         Note::new(v).unwrap()
+    }
+
+    #[test]
+    fn note_names_use_c4_as_60_and_round_trip() {
+        assert_eq!(n(60).name(), "C4");
+        assert_eq!(n(69).name(), "A4");
+        assert_eq!(n(0).name(), "C-1");
+        assert_eq!(n(127).name(), "G9");
+        assert_eq!(n(66).name(), "F#4");
+        for v in 0..=Note::MAX {
+            assert_eq!(Note::from_name(&n(v).name()), Some(n(v)));
+        }
+        assert_eq!(Note::from_name("db3"), Some(n(49)));
+        assert_eq!(Note::from_name(" a4 "), Some(n(69)));
+        for bad in ["", "H4", "C", "C#", "G#9", "Cb-1", "60"] {
+            assert_eq!(Note::from_name(bad), None, "{bad}");
+        }
     }
 
     #[test]

@@ -309,7 +309,7 @@ static SPECS: [SamplerSpec; SamplerParamId::COUNT] = [
         "ROOT",
         (0.0, 127.0, 60.0),
         ParamKind::Stepped,
-        Unit::None,
+        Unit::Note,
     ),
     own(
         SamplerParamId::Transpose,
@@ -599,7 +599,7 @@ mod tests {
     #[test]
     fn own_specs_match_the_data_model() {
         use SamplerParamId as P;
-        check(P::Root, (0.0, 127.0, 60.0), ParamKind::Stepped, Unit::None);
+        check(P::Root, (0.0, 127.0, 60.0), ParamKind::Stepped, Unit::Note);
         check(
             P::Transpose,
             (-24.0, 24.0, 0.0),

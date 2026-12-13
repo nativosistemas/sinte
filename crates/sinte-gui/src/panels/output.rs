@@ -79,12 +79,13 @@ pub fn show(ui: &Ui, layout: &Layout, store: &ParamStore, active_voices: u8, lev
     }
     segmented::caption(ui.painter(), layout, MODE, &voices_text(active_voices));
     show_knobs(ui, layout, store, knobs_row(), &KNOBS, ACCENT_AMP);
-    paint_meter(ui.painter(), layout, levels);
+    paint_meter(ui.painter(), layout, METER, levels);
 }
 
-fn paint_meter(painter: &Painter, layout: &Layout, levels: [f32; 2]) {
-    frame::display(painter, layout, METER);
-    let bars = DesignRect::new(METER.x + 8.0, METER.y + 8.0, BAR_W, METER.h - 16.0);
+/// Medidor estéreo con escala en dB dentro de `rect` (también lo usa el sampler).
+pub fn paint_meter(painter: &Painter, layout: &Layout, rect: DesignRect, levels: [f32; 2]) {
+    frame::display(painter, layout, rect);
+    let bars = DesignRect::new(rect.x + 8.0, rect.y + 8.0, BAR_W, rect.h - 16.0);
     for (level, offset) in levels.into_iter().zip([0.0, BAR_W + 3.0]) {
         let bar = DesignRect::new(bars.x + offset, bars.y, bars.w, bars.h);
         meter::paint_bar(painter, layout, bar, level);

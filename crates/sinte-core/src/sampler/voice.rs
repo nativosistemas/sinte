@@ -259,7 +259,7 @@ impl SamplerVoice {
         let increment = playback_increment(note, &self.playback, self.rate_ratio);
         self.main = Some(Reader::new(
             SampleSlot::Current,
-            SampleRegion::whole(buffer.frames()),
+            SampleRegion::new(&self.playback, buffer.frames()),
             increment,
         ));
         self.amp_env.gate_on();

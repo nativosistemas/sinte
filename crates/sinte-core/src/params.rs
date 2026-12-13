@@ -475,6 +475,8 @@ pub enum Unit {
     Hertz,
     /// Tempo en pulsos por minuto (spec 009).
     Bpm,
+    /// Nota MIDI, mostrada con su nombre (C4 = 60; spec 014).
+    Note,
 }
 
 /// Curva del control: cómo se reparte el rango sobre el recorrido normalizado `0..1`.

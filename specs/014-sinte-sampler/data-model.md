@@ -103,7 +103,7 @@ son exactamente los de la clave homónima de `ParamId` (se comparten las constan
 
 | # | Clave | Rango | Defecto | Tipo / curva | Unidad |
 |---|-------|-------|---------|--------------|--------|
-| 0 | `root` | 0–127 | 60 | entero | nota (C4 = 60) |
+| 0 | `root` | 0–127 | 60 | entero | nota (C4 = 60), `Unit::Note`: se muestra «C4» y el DAW acepta «C4» o «60» |
 | 1 | `transpose` | −24–24 | 0 | entero | st |
 | 2 | `fine` | −100–100 | 0 | continuo, lineal | ct |
 | 3 | `start` | 0–1 | 0 | continuo, lineal | % |

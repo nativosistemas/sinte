@@ -2,18 +2,15 @@
 //! `NoteSink`) y el `SampleLoader` de `sinte-preset`: lo usan la app `sinte-sampler` y el plugin.
 
 use super::load::{last_dropped_path, pick_wav, request_path};
-use super::panels::sample;
+use super::panels::{amp, effects, filter, output, playback, sample};
 use crate::app::refresh_period;
 use crate::layout::Layout;
-use crate::layout::sampler::{
-    AMP, CANVAS_H, CANVAS_W, EFFECTS, FILTER, KEYBOARD, OUTPUT, PLAYBACK,
-};
+use crate::layout::sampler::{CANVAS_H, CANVAS_W, KEYBOARD};
 use crate::pad::PadGeometry;
 use crate::panels::header::{self, Brand};
 use crate::play::PlayInput;
 use crate::screenshot::ScreenshotPlan;
-use crate::theme::{ACCENT_AMP, ACCENT_FILTER, ACCENT_FX, ACCENT_LFO, ACCENT_OSC, BG};
-use crate::widgets::frame;
+use crate::theme::{ACCENT_LFO, BG};
 use crate::widgets::meter::MeterBallistics;
 use crate::widgets::wave::WaveMarks;
 use egui::Ui;
@@ -140,17 +137,12 @@ impl SamplerApp {
         if load && let Some(path) = pick_wav() {
             self.request(&path);
         }
-        // Módulos cuyos controles llegan en las fases siguientes (huecos ya reservados).
-        let painter = ui.painter();
-        for (rect, title, accent) in [
-            (PLAYBACK, "PLAYBACK", ACCENT_OSC),
-            (AMP, "AMP", ACCENT_AMP),
-            (FILTER, "FILTER", ACCENT_FILTER),
-            (OUTPUT, "OUTPUT", ACCENT_AMP),
-            (EFFECTS, "EFFECTS", ACCENT_FX),
-        ] {
-            frame::module(painter, &layout, rect, Some(title), accent);
-        }
+        let store = &shared.params;
+        playback::show(ui, &layout, store);
+        amp::show(ui, &layout, store);
+        filter::show(ui, &layout, store);
+        output::show(ui, &layout, store, self.meter.levels());
+        effects::show(ui, &layout, store);
         self.play.show(ui, &layout, self.ctx.notes.as_mut());
 
         let moving = matches!(status, SampleStatus::Loading);
@@ -175,13 +167,19 @@ impl eframe::App for SamplerApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::sampler::{HEADER, SAMPLE};
+    use crate::layout::sampler::{AMP, EFFECTS, FILTER, HEADER, OUTPUT, PLAYBACK, SAMPLE};
     use crate::layout::{DesignRect, MIN_HIT_SIZE};
     use crate::panels::Hit;
+    use sinte_core::sampler::SamplerParamId;
 
     fn all_hits() -> Vec<(DesignRect, Vec<Hit>)> {
         vec![
             (SAMPLE, sample::hit_rects()),
+            (PLAYBACK, playback::hit_rects()),
+            (AMP, amp::hit_rects()),
+            (FILTER, filter::hit_rects()),
+            (OUTPUT, output::hit_rects()),
+            (EFFECTS, effects::hit_rects()),
             (KEYBOARD, SAMPLER_PAD.hit_rects()),
         ]
     }
@@ -204,6 +202,29 @@ mod tests {
             for (other_name, other) in hits.iter().skip(i + 1) {
                 assert!(!rect.intersects(other), "{name} pisa {other_name}");
             }
+        }
+    }
+
+    /// Controles de la Historia 4 (MODE y loop): huecos reservados, sin control todavía.
+    const PENDING_STORY_4: [SamplerParamId; 4] = [
+        SamplerParamId::Mode,
+        SamplerParamId::LoopStart,
+        SamplerParamId::LoopEnd,
+        SamplerParamId::Crossfade,
+    ];
+
+    #[test]
+    fn every_parameter_has_exactly_one_control() {
+        let names: Vec<&str> = all_hits()
+            .into_iter()
+            .flat_map(|(_, h)| h)
+            .map(|(name, _)| name)
+            .collect();
+        assert!(names.contains(&"load"), "LOAD está en hit_rects()");
+        for id in SamplerParamId::ALL {
+            let count = names.iter().filter(|n| **n == id.key()).count();
+            let expected = usize::from(!PENDING_STORY_4.contains(&id));
+            assert_eq!(count, expected, "{id:?}");
         }
     }
 }
