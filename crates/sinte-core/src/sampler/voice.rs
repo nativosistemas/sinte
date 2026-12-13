@@ -431,6 +431,11 @@ impl SamplerVoice {
         self.main.as_ref()
     }
 
+    /// Lector de cola que se está fundiendo, si hay (para pruebas).
+    pub const fn tail_reader(&self) -> Option<&Reader> {
+        self.tail.as_ref()
+    }
+
     /// Siguiente frame (lectores → filtro → envolvente → velocidad), sin volumen ni pan. RT.
     pub fn next(
         &mut self,

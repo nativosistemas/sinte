@@ -113,8 +113,9 @@ impl Sampler {
     /// Procesa un evento de nota. RT.
     pub fn handle_event(&mut self, event: NoteEvent) {
         match event {
-            NoteEvent::NoteOn { note, velocity } => self.note_on(note, velocity),
-            NoteEvent::NoteOff { note } => {
+            // Convención MIDI: un Note On con velocidad 0 es un Note Off.
+            NoteEvent::NoteOn { note, velocity } if velocity > 0 => self.note_on(note, velocity),
+            NoteEvent::NoteOn { note, .. } | NoteEvent::NoteOff { note } => {
                 for voice in &mut self.voices {
                     if voice_alloc::VoiceSlot::is_held(voice)
                         && voice_alloc::VoiceSlot::note(voice) == Some(note)
@@ -226,5 +227,171 @@ impl Instrument for Sampler {
 
     fn active_voices(&self) -> usize {
         Self::active_voices(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::constants::SAMPLER_VELOCITY_RANGE_DB;
+    use crate::metrics::EngineMetrics;
+    use crate::param_store::ParamSource;
+    use crate::phase::SamplePos;
+    use crate::sampler::buffer::Channels;
+    use crate::sampler::params::SamplerParamId;
+    use crate::sampler::voice::velocity_gain;
+
+    const OUT_HZ: u32 = 48_000;
+
+    fn note(n: u8) -> Note {
+        Note::new(n).unwrap()
+    }
+
+    fn sine(frames: usize) -> Arc<SampleBuffer> {
+        let data: Vec<f32> = (0..frames)
+            .map(|i| {
+                let t = f32::from(u16::try_from(i % 48_000).unwrap()) / 48_000.0;
+                (std::f32::consts::TAU * 220.0 * t).sin() * 0.5
+            })
+            .collect();
+        Arc::new(SampleBuffer::new(Channels::Mono, OUT_HZ, data.into()).unwrap())
+    }
+
+    fn sampler(set: &[(SamplerParamId, f32)]) -> Sampler {
+        let shared = Arc::new(SamplerShared::new(Arc::new(EngineMetrics::new())));
+        for (id, value) in set {
+            shared.params.set(*id, *value).unwrap();
+        }
+        let (mut s, _link) = Sampler::new(SampleRate::for_render(OUT_HZ).unwrap(), shared.clone());
+        s.set_params_immediate(&shared.snapshot());
+        s.set_sample_immediate(Some(sine(48_000)), 1);
+        s
+    }
+
+    fn render(s: &mut Sampler, frames: usize) -> Vec<StereoFrame> {
+        let mut out = vec![StereoFrame::SILENCE; frames];
+        s.render(&mut out);
+        out
+    }
+
+    fn notes(s: &Sampler) -> Vec<u8> {
+        let mut n: Vec<u8> = s
+            .voices
+            .iter()
+            .filter(|v| !v.is_idle())
+            .filter_map(|v| voice_alloc::VoiceSlot::note(v).map(Note::value))
+            .collect();
+        n.sort_unstable();
+        n
+    }
+
+    fn max_step(out: &[StereoFrame]) -> f32 {
+        out.windows(2)
+            .map(|w| (w[1].l - w[0].l).abs())
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn eight_notes_sound_and_the_ninth_steals_the_oldest() {
+        let mut s = sampler(&[]);
+        for n in 60..68 {
+            s.handle_event(NoteEvent::note_on(note(n), 100));
+            render(&mut s, 64);
+        }
+        assert_eq!(s.active_voices(), MAX_VOICES);
+        assert_eq!(notes(&s), (60..68).collect::<Vec<_>>());
+        s.handle_event(NoteEvent::note_on(note(68), 100));
+        // La más antigua (60) cede su voz: mismo índice que daría `voice_alloc::pick`.
+        assert_eq!(notes(&s), (61..69).collect::<Vec<_>>());
+        assert_eq!(s.active_voices(), MAX_VOICES);
+    }
+
+    #[test]
+    fn stealing_and_retriggering_fade_the_old_reader_and_restart_at_start() {
+        let mut s = sampler(&[(SamplerParamId::Start, 0.25)]);
+        let start = SamplePos::from_frame(12_000);
+        s.handle_event(NoteEvent::note_on(note(60), 127));
+        let steady = render(&mut s, 4_800);
+        let normal = max_step(&steady[480..]);
+        // Re-disparo de la misma nota: misma voz, lector nuevo en START, el viejo a la cola.
+        s.handle_event(NoteEvent::note_on(note(60), 127));
+        let voice = s.voices.iter().find(|v| !v.is_idle()).unwrap();
+        assert_eq!(voice.main_reader().unwrap().pos(), start, "sin retraso");
+        assert_eq!(s.active_voices(), 1);
+        let declick = usize::from(voice.declick_frames());
+        let mut out = vec![*steady.last().unwrap()];
+        out.extend(render(&mut s, declick + 1));
+        assert!(
+            s.voices.iter().all(|v| v.tail_reader().is_none()),
+            "la cola se funde en 3 ms"
+        );
+        out.extend(render(&mut s, 480));
+        assert!(max_step(&out) <= normal + 0.01, "re-disparo sin chasquido");
+        // Robo: con 8 voces sostenidas, la 9.ª nota funde la voz robada.
+        for n in 61..68 {
+            s.handle_event(NoteEvent::note_on(note(n), 127));
+        }
+        let before = render(&mut s, 4_800);
+        let normal = max_step(&before[480..]);
+        s.handle_event(NoteEvent::note_on(note(70), 127));
+        let stolen = s
+            .voices
+            .iter()
+            .find(|v| voice_alloc::VoiceSlot::note(*v) == Some(note(70)))
+            .unwrap();
+        assert!(stolen.tail_reader().is_some());
+        assert_eq!(stolen.main_reader().unwrap().pos(), start);
+        let mut out = vec![*before.last().unwrap()];
+        out.extend(render(&mut s, 960));
+        assert!(max_step(&out) <= normal + 0.01, "robo sin chasquido");
+    }
+
+    /// Pico de una nota con velocidad `v`.
+    fn peak(velocity_param: f32, v: u8) -> f32 {
+        let mut s = sampler(&[(SamplerParamId::Velocity, velocity_param)]);
+        s.handle_event(NoteEvent::note_on(note(60), v));
+        render(&mut s, 9_600)
+            .iter()
+            .map(|f| f.l.abs())
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn velocity_scales_the_level_with_the_r12_curve() {
+        for v in [1_u8, 32, 64, 100, 127] {
+            let expected =
+                10f32.powf((f32::from(v) / 127.0 - 1.0) * SAMPLER_VELOCITY_RANGE_DB / 20.0);
+            assert!((velocity_gain(v, 1.0) - expected).abs() < 1e-6, "v = {v}");
+            assert!((velocity_gain(v, 0.0) - 1.0).abs() < 1e-6);
+        }
+        for v in 1..127 {
+            assert!(velocity_gain(v, 1.0) < velocity_gain(v + 1, 1.0));
+        }
+        let (low, mid, high) = (peak(1.0, 1), peak(1.0, 64), peak(1.0, 127));
+        assert!(low < mid && mid < high, "{low} < {mid} < {high}");
+        let ratio = mid / high;
+        assert!((ratio - velocity_gain(64, 1.0)).abs() < 0.01, "{ratio}");
+        // VELOCITY = 0: misma ganancia para cualquier velocidad.
+        assert!((peak(0.0, 1) - peak(0.0, 127)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn velocity_zero_is_a_note_off() {
+        let mut s = sampler(&[]);
+        s.handle_event(NoteEvent::note_on(note(60), 100));
+        render(&mut s, 480);
+        // También si el evento llega ya construido con velocidad 0.
+        s.handle_event(NoteEvent::NoteOn {
+            note: note(60),
+            velocity: 0,
+        });
+        assert!(s.voices.iter().all(|v| !voice_alloc::VoiceSlot::is_held(v)));
+        render(&mut s, 48_000);
+        assert_eq!(s.active_voices(), 0);
+        s.handle_event(NoteEvent::NoteOn {
+            note: note(62),
+            velocity: 0,
+        });
+        assert_eq!(s.active_voices(), 0, "un Note On con velocidad 0 no suena");
     }
 }

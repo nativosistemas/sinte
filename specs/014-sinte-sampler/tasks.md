@@ -176,13 +176,13 @@ velocidades 1, 64 y 127 da picos crecientes (Historia 5, escenarios 1–6).
 
 ### Tests
 
-- [ ] T045 [P] [US5] Tests en `crates/sinte-core/src/sampler/engine.rs`: 8 notas suenan todas; la 9.ª roba la más antigua según `voice_alloc::pick`; el robo y el re-disparo de la misma nota funden el lector viejo en 3 ms con el lector de cola (salto máximo entre muestras acotado) y el nuevo empieza en START sin retraso.
-- [ ] T046 [P] [US5] Tests de velocidad en `crates/sinte-core/src/sampler/engine.rs` (research R12): con VELOCITY = 1 la ganancia es `10^((v/127 − 1) · 36 / 20)` y crece estrictamente con `v`; con VELOCITY = 0 es 1 para cualquier `v`; la velocidad 0 se trata como Note Off.
-- [ ] T047 [P] [US5] Proptest `crates/sinte-core/tests/sampler_properties.rs` (SC-1406): para cualquier combinación válida de los 32 parámetros, notas, velocidades y un sample aleatorio (incluido uno a 0 dBFS con DC), la salida es finita y está en `[-1, 1]`.
+- [x] T045 [P] [US5] Tests en `crates/sinte-core/src/sampler/engine.rs`: 8 notas suenan todas; la 9.ª roba la más antigua según `voice_alloc::pick`; el robo y el re-disparo de la misma nota funden el lector viejo en 3 ms con el lector de cola (salto máximo entre muestras acotado) y el nuevo empieza en START sin retraso.
+- [x] T046 [P] [US5] Tests de velocidad en `crates/sinte-core/src/sampler/engine.rs` (research R12): con VELOCITY = 1 la ganancia es `10^((v/127 − 1) · 36 / 20)` y crece estrictamente con `v`; con VELOCITY = 0 es 1 para cualquier `v`; la velocidad 0 se trata como Note Off.
+- [x] T047 [P] [US5] Proptest `crates/sinte-core/tests/sampler_properties.rs` (SC-1406): para cualquier combinación válida de los 32 parámetros, notas, velocidades y un sample aleatorio (incluido uno a 0 dBFS con DC), la salida es finita y está en `[-1, 1]`.
 
 ### Implementación
 
-- [ ] T048 [US5] Lector de cola y fundido de research R7 (re-disparo, robo y swap usan el mismo mecanismo) y la ganancia de velocidad en `crates/sinte-core/src/sampler/{voice,engine}.rs`, y el control VELOCITY en el panel AMP (`crates/sinte-gui/src/sampler/panels/amp.rs`) (T045–T047 en verde).
+- [x] T048 [US5] Lector de cola y fundido de research R7 (re-disparo, robo y swap usan el mismo mecanismo) y la ganancia de velocidad en `crates/sinte-core/src/sampler/{voice,engine}.rs`, y el control VELOCITY en el panel AMP (`crates/sinte-gui/src/sampler/panels/amp.rs`) (T045–T047 en verde).
 
 **Checkpoint**: Historias 1–5 funcionan; el motor está completo.
 
