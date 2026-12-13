@@ -18,6 +18,7 @@ pub mod pad;
 pub mod panels;
 pub mod play;
 pub mod preset_bar;
+pub mod sampler;
 pub mod screenshot;
 pub mod studio;
 pub mod theme;

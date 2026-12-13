@@ -5,6 +5,7 @@
 //! paneles no usan posiciones sueltas, sino zonas derivadas de su rectángulo.
 
 pub mod drums;
+pub mod sampler;
 pub mod studio;
 
 use egui::{Pos2, Rect, Vec2, vec2};

@@ -148,7 +148,8 @@ fn loaded(buffer: SampleBuffer, id: u64, source: SampleRef, name: String) -> Loa
 /// Estado compartido entre el hilo `sample-loader` y quien usa el cargador.
 #[derive(Debug)]
 struct Inner {
-    link: Mutex<SampleLink>,
+    link: Mutex<Option<SampleLink>>,
+    current_id: AtomicU64,
     pending: Mutex<Option<SampleSwap>>,
     status: Mutex<SampleStatus>,
     current: Mutex<Option<Arc<SampleBuffer>>>,
@@ -163,25 +164,32 @@ impl Inner {
     /// Vacía la cola de retiro: el último `drop` ocurre en este hilo.
     fn drain_retired(&self) {
         let mut link = lock(&self.link);
-        while let Ok(old) = link.retired.pop() {
-            drop(old);
+        if let Some(link) = link.as_mut() {
+            while let Ok(old) = link.retired.pop() {
+                drop(old);
+            }
         }
     }
 
     /// Intenta entregar el swap pendiente (gana el último).
     fn flush(&self) {
         let mut pending = lock(&self.pending);
-        if let Some(swap) = pending.take() {
-            let mut link = lock(&self.link);
-            if let Err(rtrb::PushError::Full(swap)) = link.swaps.push(swap) {
-                tracing::debug!(event = "sample_swap_pending", queued = 1);
-                *pending = Some(swap);
-            }
+        let mut link = lock(&self.link);
+        let Some(link) = link.as_mut() else {
+            // Sin motor todavía: el swap espera a `attach`.
+            return;
+        };
+        if let Some(swap) = pending.take()
+            && let Err(rtrb::PushError::Full(swap)) = link.swaps.push(swap)
+        {
+            tracing::debug!(event = "sample_swap_pending", queued = 1);
+            *pending = Some(swap);
         }
     }
 
     fn send(&self, buffer: Option<Arc<SampleBuffer>>, id: u64) {
         lock(&self.current).clone_from(&buffer);
+        self.current_id.store(id, Ordering::Relaxed);
         // Un swap anterior que aún no entró se sustituye (y se suelta aquí, no en el audio).
         *lock(&self.pending) = Some(SampleSwap { buffer, id });
         self.drain_retired();
@@ -284,8 +292,17 @@ impl std::fmt::Debug for Command {
 impl SampleLoader {
     /// Arranca el hilo `sample-loader` sobre el extremo no-RT de las colas del motor.
     pub fn new(link: SampleLink) -> Self {
+        let loader = Self::detached();
+        loader.attach(link);
+        loader
+    }
+
+    /// Cargador sin motor todavía (el motor se crea al arrancar el audio): las cargas se
+    /// guardan y el sample actual se entrega en [`Self::attach`].
+    pub fn detached() -> Self {
         let inner = Arc::new(Inner {
-            link: Mutex::new(link),
+            link: Mutex::new(None),
+            current_id: AtomicU64::new(0),
             pending: Mutex::new(None),
             status: Mutex::new(SampleStatus::Empty),
             current: Mutex::new(None),
@@ -326,6 +343,15 @@ impl SampleLoader {
             commands: thread.as_ref().map(|_| tx),
             thread,
         }
+    }
+
+    /// Conecta (o reconecta) el motor: el sample actual se le envía por la cola.
+    pub fn attach(&self, link: SampleLink) {
+        *lock(&self.inner.link) = Some(link);
+        let buffer = lock(&self.inner.current).clone();
+        let id = self.inner.current_id.load(Ordering::Relaxed);
+        *lock(&self.inner.pending) = Some(SampleSwap { buffer, id });
+        self.inner.flush();
     }
 
     /// Pide una carga sin bloquear (GUI). El resultado se ve en [`Self::status`].
@@ -511,6 +537,19 @@ mod tests {
         render(&mut s);
         // El motor devolvió el viejo por la cola de retiro y el hilo `sample-loader` lo suelta.
         assert!(wait_for(|| old.upgrade().is_none()));
+    }
+
+    #[test]
+    fn a_detached_loader_delivers_the_current_sample_on_attach() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.wav");
+        wav(&path, 100);
+        let loader = SampleLoader::detached();
+        let info = loader.load_now(&path_ref(&path), LoadOrigin::Cli).unwrap();
+        let (mut s, link, shared) = engine();
+        loader.attach(link);
+        render(&mut s);
+        assert_eq!(shared.active_sample_id(), info.id);
     }
 
     #[test]
