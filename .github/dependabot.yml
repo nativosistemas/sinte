@@ -5,6 +5,18 @@ updates:
     schedule: { interval: weekly }
     groups:
       rust-deps: { patterns: ["*"] }
+    # En crates 0.x, subir la versión «minor» rompe la API. Estas cuatro exigen una migración
+    # propia (interfaz y empaquetado del plugin): Dependabot solo propone sus parches, para que
+    # no bloqueen al resto del grupo rust-deps.
+    ignore:
+      - dependency-name: "egui"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "eframe"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "egui-baseview"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "clap-wrapper"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: weekly }
