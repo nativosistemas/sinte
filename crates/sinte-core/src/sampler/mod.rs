@@ -10,3 +10,9 @@ pub mod region;
 pub mod shared;
 pub mod swap;
 pub mod voice;
+
+pub use buffer::{Channels, SampleBuffer, SampleError, SampleErrorKind};
+pub use engine::Sampler;
+pub use params::{AmpParams, PlayMode, PlaybackParams, SamplerParamId, SamplerParams};
+pub use shared::SamplerShared;
+pub use swap::{SampleLink, SampleSwap};
