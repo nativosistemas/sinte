@@ -126,6 +126,8 @@ impl ProjectLibrary {
 pub fn load_path(path: &Path) -> Result<Project, ProjectError> {
     let file = fs::File::open(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => ProjectError::Library(PresetError::NotFound),
+        // En Windows abrir un directorio falla con «acceso denegado»: igual que en Unix.
+        _ if path.is_dir() => ProjectError::Library(PresetError::NotFound),
         _ => io(&e),
     })?;
     let metadata = file.metadata().map_err(|e| io(&e))?;
