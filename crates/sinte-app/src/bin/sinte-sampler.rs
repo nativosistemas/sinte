@@ -7,6 +7,7 @@ use sinte_app::logging;
 use sinte_app::render::RenderError;
 use sinte_app::sampler::cli::{SamplerCli, SamplerCommand, SamplerPlayArgs};
 use sinte_app::sampler::render::{SamplerRenderRequest, render_to_wav};
+use sinte_preset::sampler::{sampler_factory_names, sampler_library};
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -60,8 +61,22 @@ fn execute(command: SamplerCommand) -> anyhow::Result<()> {
             )?;
             Ok(())
         }
+        SamplerCommand::Presets => list_presets(),
         SamplerCommand::Devices => list_devices(),
     }
+}
+
+fn list_presets() -> anyhow::Result<()> {
+    let mut out = std::io::stdout().lock();
+    for name in sampler_factory_names() {
+        writeln!(out, "fábrica  {name}")?;
+    }
+    if let Some(dir) = sinte_preset::default_dir() {
+        for name in sampler_library(&dir).list().unwrap_or_default() {
+            writeln!(out, "usuario  {name}")?;
+        }
+    }
+    Ok(())
 }
 
 fn list_devices() -> anyhow::Result<()> {

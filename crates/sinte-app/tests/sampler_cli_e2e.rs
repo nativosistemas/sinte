@@ -1,4 +1,4 @@
-//! End-to-end del binario `sinte-sampler` (Historia 6, `specs/014-sinte-sampler/contracts/cli.md`).
+//! End-to-end del binario `sinte-sampler` (Historias 6 y 8, `specs/014-sinte-sampler/contracts/cli.md`).
 //! Sin dispositivo de audio ni pantalla.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
@@ -134,14 +134,21 @@ fn usage_errors_exit_2_without_writing() {
             .code(2);
         assert!(!out.exists(), "{bad:?}");
     }
-    // Sin --sample (y sin presets hasta la Fase 9): el preset Init no tiene sample.
-    sampler()
-        .args(["render"])
-        .arg(&out)
-        .assert()
-        .code(2)
-        .stderr(contains("no tiene sample; usa --sample"));
-    assert!(!out.exists());
+    // Un preset de otro instrumento o que no existe.
+    let sinte = dir.path().join("bajo.json");
+    std::fs::write(
+        &sinte,
+        r#"{"format":"sinte-preset","version":1,"params":{}}"#,
+    )
+    .unwrap();
+    for preset in [sinte.to_str().unwrap(), "No existe"] {
+        sampler()
+            .args(["render", "--preset", preset])
+            .arg(&out)
+            .assert()
+            .code(2);
+        assert!(!out.exists(), "{preset}");
+    }
     // Salida existente sin --force.
     std::fs::write(&out, b"previo").unwrap();
     sampler()
@@ -159,4 +166,91 @@ fn usage_errors_exit_2_without_writing() {
         .assert()
         .success();
     assert_eq!(frames(&out).0, 3 * 48_000);
+}
+
+#[test]
+fn presets_lists_factory_then_user() {
+    let dir = TempDir::new().unwrap();
+    let user = dir.path().join("sampler");
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::write(
+        user.join("Voz.json"),
+        r#"{"format":"sinte-sampler-preset","version":1,"name":"Voz","params":{}}"#,
+    )
+    .unwrap();
+    let output = sampler()
+        .env("SINTE_PRESET_DIR", dir.path())
+        .arg("presets")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8(output).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "fábrica  Init",
+            "fábrica  Pluck",
+            "fábrica  Warm Pad",
+            "fábrica  Sub Bass",
+            "usuario  Voz",
+        ]
+    );
+}
+
+#[test]
+fn factory_presets_render_with_their_embedded_sample_and_same_bytes() {
+    let dir = TempDir::new().unwrap();
+    let (a, b) = (dir.path().join("a.wav"), dir.path().join("b.wav"));
+    for out in [&a, &b] {
+        sampler()
+            .args([
+                "render",
+                "--preset",
+                "Warm Pad",
+                "--duration",
+                "0.5",
+                "--tail",
+                "0.5",
+            ])
+            .arg(out)
+            .assert()
+            .success();
+    }
+    assert_eq!(frames(&a), (48_000, 48_000));
+    assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+    // Sin --preset ni --sample suena «Init» (seno de fábrica).
+    let init = dir.path().join("init.wav");
+    sampler().args(["render"]).arg(&init).assert().success();
+    assert_eq!(frames(&init).0, 3 * 48_000);
+}
+
+#[test]
+fn a_user_preset_without_sample_needs_sample() {
+    let dir = TempDir::new().unwrap();
+    let user = dir.path().join("sampler");
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::write(
+        user.join("Vacio.json"),
+        r#"{"format":"sinte-sampler-preset","version":1,"name":"Vacio","params":{"mode":"loop"}}"#,
+    )
+    .unwrap();
+    let out = dir.path().join("a.wav");
+    sampler()
+        .env("SINTE_PRESET_DIR", dir.path())
+        .args(["render", "--preset", "Vacio"])
+        .arg(&out)
+        .assert()
+        .code(2)
+        .stderr(contains("el preset «Vacio» no tiene sample; usa --sample"));
+    assert!(!out.exists());
+    sampler()
+        .env("SINTE_PRESET_DIR", dir.path())
+        .args(["render", "--preset", "Vacio", "--sample"])
+        .arg(source(&dir))
+        .arg(&out)
+        .assert()
+        .success();
 }

@@ -6,22 +6,57 @@ use super::cli::SamplerRenderArgs;
 use crate::render::{RenderError, RenderSummary, open_output, total_frames, validate_output};
 use sinte_core::sampler::{SampleBuffer, Sampler, SamplerShared};
 use sinte_core::{EngineMetrics, Note, NoteEvent, ParamSource, SampleRate, StereoFrame};
+use sinte_preset::PresetError;
 use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader, SampleRef};
+use sinte_preset::sampler::{SamplerFormat, SamplerPreset, sampler_factory, sampler_library};
 use std::io::BufWriter;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 /// Frames por bloque de render.
 const RENDER_BLOCK_FRAMES: usize = 512;
-/// Nombre del preset por defecto (hasta la Fase 9 no hay presets del sampler).
+/// Preset por defecto.
 const DEFAULT_PRESET: &str = "Init";
+
+/// Resuelve `--preset`: una ruta `.json`, o un preset de usuario o, si no existe ahí, de
+/// fábrica.
+///
+/// # Errors
+/// [`RenderError::Preset`] si no existe o no es un preset del sampler.
+pub fn resolve_preset(reference: &str) -> Result<SamplerPreset, RenderError> {
+    let error = |e| RenderError::Preset(reference.to_owned(), e);
+    let path = Path::new(reference);
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        return sinte_preset::load_path_as::<SamplerFormat>(path)
+            .map(|d| d.preset)
+            .map_err(error);
+    }
+    if let Some(library) = sinte_preset::default_dir().map(|dir| sampler_library(&dir))
+        && library.exists(reference)
+    {
+        return library.load(reference).map(|d| d.preset).map_err(error);
+    }
+    sampler_factory(reference).ok_or_else(|| error(PresetError::NotFound))
+}
+
+/// Nombre visible de un sample (nunca la ruta completa).
+fn sample_name(sample: &SampleRef) -> String {
+    match sample {
+        SampleRef::None => String::new(),
+        SampleRef::Path(path) => sinte_preset::sampler::wav::display_name(Path::new(path)),
+        SampleRef::Factory(factory) => factory.file_name().to_owned(),
+    }
+}
 
 /// Petición de render validada.
 #[derive(Debug, Clone)]
 pub struct SamplerRenderRequest {
-    /// Sample que se toca.
-    pub sample: PathBuf,
+    /// Preset (parámetros y sample que suena: el de `--sample` si se dio).
+    pub preset: SamplerPreset,
     /// Nota.
     pub note: Note,
     /// Velocidad (1–127).
@@ -39,10 +74,11 @@ pub struct SamplerRenderRequest {
 }
 
 impl SamplerRenderRequest {
-    /// Valida los argumentos de la CLI (sin leer el sample todavía).
+    /// Valida los argumentos de la CLI y resuelve el preset (sin leer el sample todavía).
     ///
     /// # Errors
-    /// [`RenderError`] de uso si algún argumento es inválido o no hay sample.
+    /// [`RenderError`] de uso si algún argumento es inválido, el preset no existe o no hay
+    /// sample.
     pub fn from_args(args: &SamplerRenderArgs) -> Result<Self, RenderError> {
         let note = Note::new(args.note).ok_or(RenderError::Note)?;
         let sample_rate = SampleRate::for_render(args.sample_rate)?;
@@ -56,13 +92,16 @@ impl SamplerRenderRequest {
         {
             return Err(RenderError::Tail);
         }
-        let sample = args
-            .sample
-            .clone()
-            .ok_or_else(|| RenderError::NoSample(DEFAULT_PRESET.to_owned()))?;
+        let mut preset = resolve_preset(args.preset.as_deref().unwrap_or(DEFAULT_PRESET))?;
+        if let Some(path) = &args.sample {
+            preset.sample = SampleRef::Path(path.to_string_lossy().into_owned());
+        }
+        if preset.sample == SampleRef::None {
+            return Err(RenderError::NoSample(preset.name));
+        }
         validate_output(&args.output, args.force)?;
         Ok(Self {
-            sample,
+            preset,
             note,
             velocity: args.velocity.clamp(1, 127),
             note_frames: total_frames(args.duration, sample_rate),
@@ -83,11 +122,10 @@ impl SamplerRenderRequest {
     /// [`RenderError::Sample`] si el archivo no se puede usar.
     pub fn load(&self) -> Result<Arc<SampleBuffer>, RenderError> {
         let loader = SampleLoader::detached();
-        let source = SampleRef::Path(self.sample.to_string_lossy().into_owned());
-        loader.load_now(&source, LoadOrigin::Cli)?;
+        loader.load_now(&self.preset.sample, LoadOrigin::Cli)?;
         loader
             .current()
-            .ok_or(RenderError::NoSample(DEFAULT_PRESET.to_owned()))
+            .ok_or_else(|| RenderError::NoSample(self.preset.name.clone()))
     }
 
     /// Todas las muestras del render sobre `buffer` (para tests y para escribir el WAV).
@@ -97,6 +135,7 @@ impl SamplerRenderRequest {
         mut sink: impl FnMut(&[StereoFrame]),
     ) -> u64 {
         let shared = Arc::new(SamplerShared::new(Arc::new(EngineMetrics::new())));
+        self.preset.apply(&shared.params);
         let (mut sampler, _link) = Sampler::new(self.sample_rate, Arc::clone(&shared));
         sampler.set_params_immediate(&shared.snapshot());
         sampler.set_sample_immediate(Some(buffer), 1);
@@ -134,8 +173,8 @@ pub fn render_to_wav(request: &SamplerRenderRequest) -> Result<RenderSummary, Re
     let seconds = (request.note_frames + request.tail_frames) as f64 / request.sample_rate.as_f64();
     tracing::info!(
         event = "render_started",
-        preset = DEFAULT_PRESET,
-        sample = %sinte_preset::sampler::wav::display_name(&request.sample),
+        preset = request.preset.name.as_str(),
+        sample = %sample_name(&request.preset.sample),
         note = request.note.value(),
         velocity = request.velocity,
         seconds,
@@ -180,6 +219,7 @@ mod tests {
     use super::*;
     use clap::Parser;
     use sinte_core::sampler::Channels;
+    use sinte_preset::sampler::FactorySample;
 
     fn request(extra: &[&str]) -> Result<SamplerRenderRequest, RenderError> {
         #[derive(Parser)]
@@ -212,9 +252,40 @@ mod tests {
     }
 
     #[test]
-    fn without_a_sample_it_is_a_usage_error() {
-        let error = request(&[]).unwrap_err();
-        assert!(matches!(error, RenderError::NoSample(_)) && error.is_usage());
+    fn by_default_it_plays_init_with_its_factory_sample() {
+        let r = request(&[]).unwrap();
+        assert_eq!(r.preset.name, "Init");
+        assert_eq!(r.preset.sample, SampleRef::Factory(FactorySample::Sine));
+        assert_eq!(sample_name(&r.preset.sample), "sine.wav");
+        assert!(r.load().is_ok());
+    }
+
+    #[test]
+    fn sample_replaces_the_preset_sample_and_keeps_its_params() {
+        let r = request(&["--preset", "Warm Pad", "--sample", "/x/voz.wav"]).unwrap();
+        let pad = sampler_factory("Warm Pad").unwrap();
+        assert_eq!(r.preset.values, pad.values);
+        assert_eq!(r.preset.sample, SampleRef::Path("/x/voz.wav".into()));
+        assert_eq!(sample_name(&r.preset.sample), "voz.wav");
+    }
+
+    #[test]
+    fn a_preset_without_sample_is_a_usage_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("vacio.json");
+        std::fs::write(
+            &file,
+            sinte_preset::sampler::sampler_to_json(&SamplerPreset::defaults("Vacío")),
+        )
+        .unwrap();
+        let error = request(&["--preset", file.to_str().unwrap()]).unwrap_err();
+        assert!(matches!(error, RenderError::NoSample(ref n) if n == "Vacío"));
+        assert!(error.is_usage());
+        let error = request(&["--preset", "No existe"]).unwrap_err();
+        assert!(matches!(
+            error,
+            RenderError::Preset(_, PresetError::NotFound)
+        ));
     }
 
     #[test]

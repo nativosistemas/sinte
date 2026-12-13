@@ -44,6 +44,9 @@ pub enum PresetError {
     /// Falta el objeto `params`.
     #[error("el preset no tiene parámetros")]
     MissingParams,
+    /// La referencia al sample de un preset del sampler no es válida (spec 014).
+    #[error("referencia de sample no válida: {0}")]
+    InvalidSample(&'static str),
     /// Error de E/S (solo la categoría).
     #[error("error de archivo: {0}")]
     Io(String),

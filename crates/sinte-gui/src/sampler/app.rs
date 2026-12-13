@@ -9,6 +9,7 @@ use crate::layout::sampler::{CANVAS_H, CANVAS_W, KEYBOARD};
 use crate::pad::PadGeometry;
 use crate::panels::header::{self, Brand};
 use crate::play::PlayInput;
+use crate::preset_bar::PresetBar;
 use crate::screenshot::ScreenshotPlan;
 use crate::theme::{ACCENT_LFO, BG};
 use crate::widgets::meter::MeterBallistics;
@@ -19,6 +20,7 @@ use sinte_core::sampler::region::SampleRegion;
 use sinte_core::sampler::{PlayMode, PlaybackParams, SamplerShared};
 use sinte_core::{NoteSink, ParamSource};
 use sinte_preset::sampler::loader::{SampleInfo, SampleLoader, SampleStatus};
+use sinte_preset::sampler::{SamplerFormat, SamplerLibrary};
 use std::sync::Arc;
 
 /// Marca de la cabecera.
@@ -44,6 +46,15 @@ pub fn effective_marks(playback: &PlaybackParams, frames: u32) -> WaveMarks {
     }
 }
 
+/// Lo que lee y escribe un preset del sampler: los parámetros y el sample del cargador.
+#[derive(Debug, Clone)]
+pub struct SamplerSound {
+    /// Parámetros (y métricas).
+    pub shared: Arc<SamplerShared>,
+    /// Cargador: sabe qué sample suena y carga el de un preset.
+    pub loader: Arc<SampleLoader>,
+}
+
 /// Dependencias inyectadas en el panel.
 pub struct SamplerContext {
     /// Estado compartido con el hilo de audio.
@@ -58,12 +69,16 @@ pub struct SamplerContext {
     pub midi_port: Option<String>,
     /// Si se indica, captura la ventana en este archivo PPM y cierra (smoke test).
     pub screenshot: Option<std::path::PathBuf>,
+    /// Presets de usuario (`<dir de presets>/sampler/`); `None`: solo los de fábrica.
+    pub presets: Option<SamplerLibrary>,
 }
 
 /// Panel del sampler.
 pub struct SamplerApp {
     ctx: SamplerContext,
     play: PlayInput,
+    presets: PresetBar<SamplerFormat>,
+    sound: SamplerSound,
     meter: MeterBallistics,
     /// Último sample válido: sigue sonando aunque falle una carga posterior.
     current: Option<SampleInfo>,
@@ -82,9 +97,16 @@ impl SamplerApp {
     /// Crea el panel.
     pub fn new(ctx: SamplerContext) -> Self {
         let screenshot = ctx.screenshot.clone().map(ScreenshotPlan::new);
+        let presets = PresetBar::with_library(ctx.presets.clone());
+        let sound = SamplerSound {
+            shared: Arc::clone(&ctx.shared),
+            loader: Arc::clone(&ctx.loader),
+        };
         Self {
             ctx,
             play: PlayInput::new(SAMPLER_PAD),
+            presets,
+            sound,
             meter: MeterBallistics::default(),
             current: None,
             panel_error: None,
@@ -109,8 +131,9 @@ impl SamplerApp {
 
     /// Dibuja un frame del panel y atiende su entrada.
     pub fn show(&mut self, ui: &mut Ui) {
+        let typing = self.presets.is_editing();
         self.play
-            .handle_keyboard(ui, self.ctx.notes.as_mut(), false);
+            .handle_keyboard(ui, self.ctx.notes.as_mut(), typing);
         let dropped = ui.input(|i| last_dropped_path(&i.raw.dropped_files));
         if let Some(path) = dropped {
             self.request(&path);
@@ -135,6 +158,7 @@ impl SamplerApp {
             metrics,
         };
         header::show_with(ui.painter(), &layout, &header_status, BRAND, CANVAS_W);
+        self.presets.show(ui, &layout, &self.sound);
         let marks = self.marks();
         let load = sample::show(
             ui,
@@ -185,6 +209,7 @@ mod tests {
 
     fn all_hits() -> Vec<(DesignRect, Vec<Hit>)> {
         vec![
+            (HEADER, crate::preset_bar::hit_rects()),
             (SAMPLE, sample::hit_rects()),
             (PLAYBACK, playback::hit_rects()),
             (AMP, amp::hit_rects()),
@@ -201,7 +226,7 @@ mod tests {
             for (name, rect) in hits {
                 assert!(module.contains_rect(&rect), "{name} se sale de su módulo");
                 assert!(rect.w >= MIN_HIT_SIZE && rect.h >= MIN_HIT_SIZE, "{name}");
-                assert!(!rect.intersects(&HEADER));
+                assert!(module == HEADER || !rect.intersects(&HEADER), "{name}");
             }
         }
     }

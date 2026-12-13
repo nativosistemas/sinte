@@ -45,6 +45,14 @@ impl PlayMode {
             Self::Loop => "LOOP",
         }
     }
+
+    /// Clave estable en los presets (`"one_shot"` / `"loop"`).
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::OneShot => "one_shot",
+            Self::Loop => "loop",
+        }
+    }
 }
 
 /// Identificador estable de parámetro del sampler. El índice es la posición en

@@ -217,17 +217,17 @@ fábrica que suenan sin descargar nada.
 
 ### Tests
 
-- [ ] T051 [P] [US8] Tests de formato en `crates/sinte-preset/src/sampler/format.rs` ([preset-format.md](contracts/preset-format.md)): ida y vuelta exacta `from_json(to_json(p)) == p`; `sample` acepta solo `null`, `{"path": …}` con «UTF-8, absoluta, `≤ MAX_SAMPLE_PATH_BYTES` (4096)» y `{"factory": "sine" | "pluck" | "pad" | "bass"}`; rutas relativas, ids desconocidos y otras formas ⇒ inválido; se rechazan `sinte-preset`, `sinte-drums-kit`, `version` > 1, JSON mal formado y más de 64 KiB; claves ausentes ⇒ defecto, desconocidas ⇒ aviso, fuera de rango ⇒ saturadas.
-- [ ] T052 [P] [US8] Test en `crates/sinte-preset/src/sampler/factory.rs`: los cuatro samples incrustados se decodifican con `read_wav` (mono, 48 kHz, 16 bits, ≤ 3 s) y los cuatro presets de fábrica de la tabla de [preset-format.md](contracts/preset-format.md#presets-de-fábrica-research-r10) existen con su sample y modo.
-- [ ] T053 [P] [US8] Test en `crates/sinte-preset/src/sampler/loader.rs`: cargar un preset cuya ruta no existe aplica los parámetros y deja `status() = Missing { name }`, con el sample anterior descargado (silencio) (FR-1463).
+- [x] T051 [P] [US8] Tests de formato en `crates/sinte-preset/src/sampler/format.rs` ([preset-format.md](contracts/preset-format.md)): ida y vuelta exacta `from_json(to_json(p)) == p`; `sample` acepta solo `null`, `{"path": …}` con «UTF-8, absoluta, `≤ MAX_SAMPLE_PATH_BYTES` (4096)» y `{"factory": "sine" | "pluck" | "pad" | "bass"}`; rutas relativas, ids desconocidos y otras formas ⇒ inválido; se rechazan `sinte-preset`, `sinte-drums-kit`, `version` > 1, JSON mal formado y más de 64 KiB; claves ausentes ⇒ defecto, desconocidas ⇒ aviso, fuera de rango ⇒ saturadas.
+- [x] T052 [P] [US8] Test en `crates/sinte-preset/src/sampler/factory.rs`: los cuatro samples incrustados se decodifican con `read_wav` (mono, 48 kHz, 16 bits, ≤ 3 s) y los cuatro presets de fábrica de la tabla de [preset-format.md](contracts/preset-format.md#presets-de-fábrica-research-r10) existen con su sample y modo.
+- [x] T053 [P] [US8] Test en `crates/sinte-preset/src/sampler/loader.rs`: cargar un preset cuya ruta no existe aplica los parámetros y deja `status() = Missing { name }`, con el sample anterior descargado (silencio) (FR-1463).
 
 ### Implementación
 
-- [ ] T054 [US8] Generar los 4 WAV de fábrica en `assets/samples/{sine,pluck,pad,bass}.wav` con un script `scripts/make-factory-samples.sh` que use `sinte render` (mono, 48 kHz, 16 bits, ≤ 3 s, ≤ 1 MiB en total) y documentar en el script qué preset y nota genera cada uno.
-- [ ] T055 [US8] `SamplerFormat: PresetFormat` y `SamplerPreset` en `crates/sinte-preset/src/sampler/format.rs`, y los samples y presets de fábrica con `include_bytes!` en `crates/sinte-preset/src/sampler/factory.rs`; `load_factory` en `wav.rs` (T051 y T052 en verde).
-- [ ] T056 [US8] Aplicar un preset al cargarlo: parámetros al `SamplerShared` y `SampleRef` al `SampleLoader` (`request` en la GUI, `load_now` en el CLI), con `Missing`/`Failed` según FR-1463, en `crates/sinte-preset/src/sampler/loader.rs` (T053 en verde).
-- [ ] T057 [US8] Barra PRESET `PresetBar<SamplerFormat>` en `SamplerApp` (`crates/sinte-gui/src/sampler/app.rs`), con presets de usuario en `<dir de presets>/sampler/`; guardar una ruta no representable en UTF-8 muestra el error de `PathNotUtf8`.
-- [ ] T058 [P] [US8] `sinte-sampler presets` y `render --preset <NOMBRE|RUTA>` completo en `crates/sinte-app/src/sampler/{cli,render}.rs`, con sus casos en `crates/sinte-app/tests/sampler_cli_e2e.rs` (incluido `render --preset "Warm Pad"` dos veces con los mismos bytes, y código 2 con un preset de usuario sin sample y sin `--sample`).
+- [x] T054 [US8] Generar los 4 WAV de fábrica en `assets/samples/{sine,pluck,pad,bass}.wav` con un script `scripts/make-factory-samples.sh` que use `sinte render` (mono, 48 kHz, 16 bits, ≤ 3 s, ≤ 1 MiB en total) y documentar en el script qué preset y nota genera cada uno.
+- [x] T055 [US8] `SamplerFormat: PresetFormat` y `SamplerPreset` en `crates/sinte-preset/src/sampler/format.rs`, y los samples y presets de fábrica con `include_bytes!` en `crates/sinte-preset/src/sampler/factory.rs`; `load_factory` en `wav.rs` (T051 y T052 en verde).
+- [x] T056 [US8] Aplicar un preset al cargarlo: parámetros al `SamplerShared` y `SampleRef` al `SampleLoader` (`request` en la GUI, `load_now` en el CLI), con `Missing`/`Failed` según FR-1463, en `crates/sinte-preset/src/sampler/loader.rs` (T053 en verde).
+- [x] T057 [US8] Barra PRESET `PresetBar<SamplerFormat>` en `SamplerApp` (`crates/sinte-gui/src/sampler/app.rs`), con presets de usuario en `<dir de presets>/sampler/`; guardar una ruta no representable en UTF-8 muestra el error de `PathNotUtf8`.
+- [x] T058 [P] [US8] `sinte-sampler presets` y `render --preset <NOMBRE|RUTA>` completo en `crates/sinte-app/src/sampler/{cli,render}.rs`, con sus casos en `crates/sinte-app/tests/sampler_cli_e2e.rs` (incluido `render --preset "Warm Pad"` dos veces con los mismos bytes, y código 2 con un preset de usuario sin sample y sin `--sample`).
 
 **Checkpoint**: Historias 1–6 y 8 funcionan.
 

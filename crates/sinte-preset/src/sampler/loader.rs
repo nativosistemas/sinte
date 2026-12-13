@@ -5,11 +5,14 @@
 //! usan `load_now`. El mismo hilo vacía la cola de retiro cada `SAMPLE_RETIRE_POLL_MS`, así que el
 //! último `drop` de un sample nunca ocurre en el hilo de audio.
 
+use super::factory::FactorySample;
+use super::format::SamplerPreset;
 use super::overview::SampleOverview;
-use super::wav::{display_name, read_path};
+use super::wav::{display_name, load_factory, read_path};
+use sinte_core::ParamStoreOf;
 use sinte_core::constants::SAMPLE_RETIRE_POLL_MS;
 use sinte_core::sampler::{
-    Channels, SampleBuffer, SampleError, SampleErrorKind, SampleLink, SampleSwap,
+    Channels, SampleBuffer, SampleError, SampleErrorKind, SampleLink, SampleSwap, SamplerParamId,
 };
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -26,6 +29,8 @@ pub enum SampleRef {
     None,
     /// Archivo en disco: ruta absoluta en UTF-8.
     Path(String),
+    /// Sample de fábrica incrustado en el binario.
+    Factory(FactorySample),
 }
 
 /// Quién pidió la carga (campo `origin` de los logs).
@@ -128,6 +133,20 @@ pub fn load_path(path: &Path, id: u64) -> Result<LoadedSample, SampleError> {
     Ok(loaded(buffer, id, source, display_name(path)))
 }
 
+/// Decodifica un sample de fábrica y prepara su información.
+///
+/// # Errors
+/// [`SampleError`] solo si el WAV incrustado estuviera dañado (lo comprueban los tests).
+pub fn load_factory_sample(sample: FactorySample, id: u64) -> Result<LoadedSample, SampleError> {
+    let buffer = load_factory(sample)?;
+    Ok(loaded(
+        buffer,
+        id,
+        SampleRef::Factory(sample),
+        sample.file_name().to_owned(),
+    ))
+}
+
 fn loaded(buffer: SampleBuffer, id: u64, source: SampleRef, name: String) -> LoadedSample {
     let info = SampleInfo {
         id,
@@ -153,6 +172,8 @@ struct Inner {
     pending: Mutex<Option<SampleSwap>>,
     status: Mutex<SampleStatus>,
     current: Mutex<Option<Arc<SampleBuffer>>>,
+    /// Referencia del sample del sonido actual (lo que se guarda en un preset).
+    source: Mutex<SampleRef>,
     next_id: AtomicU64,
 }
 
@@ -196,19 +217,62 @@ impl Inner {
         self.flush();
     }
 
+    /// Estado y logs de una carga fallida.
+    fn fail(&self, source: &SampleRef, origin: LoadOrigin, error: &SampleError) {
+        let status = if error.kind == SampleErrorKind::NotFound {
+            tracing::warn!(
+                event = "sample_missing",
+                name = error.name.as_str(),
+                origin = origin.as_str()
+            );
+            SampleStatus::Missing {
+                name: error.name.clone(),
+            }
+        } else {
+            tracing::warn!(
+                event = "sample_rejected",
+                name = error.name.as_str(),
+                reason = ?error.kind,
+                origin = origin.as_str()
+            );
+            SampleStatus::Failed {
+                name: error.name.clone(),
+                reason: error.to_string(),
+            }
+        };
+        // FR-1463: un preset, estado o proyecto cuyo sample falla no conserva el sample
+        // anterior (sonaría con parámetros que no son los suyos): queda en silencio.
+        if matches!(
+            origin,
+            LoadOrigin::Preset | LoadOrigin::State | LoadOrigin::Project
+        ) {
+            self.unload();
+            // La referencia del preset se conserva: guardarlo no la pierde.
+            lock(&self.source).clone_from(source);
+        }
+        *lock(&self.status) = status;
+    }
+
+    fn unload(&self) {
+        *lock(&self.source) = SampleRef::None;
+        self.send(None, 0);
+        *lock(&self.status) = SampleStatus::Empty;
+        tracing::info!(event = "sample_unloaded", id = 0);
+    }
+
     fn load(&self, source: &SampleRef, origin: LoadOrigin) -> Result<SampleInfo, SampleError> {
         let started = Instant::now();
-        let path = match source {
-            SampleRef::None => {
-                self.send(None, 0);
-                *lock(&self.status) = SampleStatus::Empty;
-                tracing::info!(event = "sample_unloaded", id = 0);
-                return Ok(empty_info());
-            }
-            SampleRef::Path(path) => Path::new(path),
-        };
+        if *source == SampleRef::None {
+            self.unload();
+            return Ok(empty_info());
+        }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        match load_path(path, id) {
+        let result = match source {
+            SampleRef::Path(path) => load_path(Path::new(path), id),
+            SampleRef::Factory(sample) => load_factory_sample(*sample, id),
+            SampleRef::None => return Ok(empty_info()),
+        };
+        match result {
             Ok(sample) => {
                 tracing::info!(
                     event = "sample_loaded",
@@ -221,32 +285,12 @@ impl Inner {
                     origin = origin.as_str()
                 );
                 self.send(Some(sample.buffer), id);
+                lock(&self.source).clone_from(source);
                 *lock(&self.status) = SampleStatus::Ready(sample.info.clone());
                 Ok(sample.info)
             }
             Err(error) => {
-                let status = if error.kind == SampleErrorKind::NotFound {
-                    tracing::warn!(
-                        event = "sample_missing",
-                        name = error.name.as_str(),
-                        origin = origin.as_str()
-                    );
-                    SampleStatus::Missing {
-                        name: error.name.clone(),
-                    }
-                } else {
-                    tracing::warn!(
-                        event = "sample_rejected",
-                        name = error.name.as_str(),
-                        reason = ?error.kind,
-                        origin = origin.as_str()
-                    );
-                    SampleStatus::Failed {
-                        name: error.name.clone(),
-                        reason: error.to_string(),
-                    }
-                };
-                *lock(&self.status) = status;
+                self.fail(source, origin, &error);
                 Err(error)
             }
         }
@@ -268,7 +312,7 @@ fn empty_info() -> SampleInfo {
 }
 
 enum Command {
-    Load(SampleRef),
+    Load(SampleRef, LoadOrigin),
     Stop,
 }
 
@@ -283,7 +327,7 @@ pub struct SampleLoader {
 impl std::fmt::Debug for Command {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Load(_) => "Load",
+            Self::Load(..) => "Load",
             Self::Stop => "Stop",
         })
     }
@@ -306,6 +350,7 @@ impl SampleLoader {
             pending: Mutex::new(None),
             status: Mutex::new(SampleStatus::Empty),
             current: Mutex::new(None),
+            source: Mutex::new(SampleRef::None),
             next_id: AtomicU64::new(1),
         });
         let (tx, rx) = mpsc::channel::<Command>();
@@ -316,16 +361,19 @@ impl SampleLoader {
                 let poll = Duration::from_millis(SAMPLE_RETIRE_POLL_MS);
                 loop {
                     match rx.recv_timeout(poll) {
-                        Ok(Command::Load(mut source)) => {
+                        Ok(Command::Load(mut source, mut origin)) => {
                             // Si se acumulan cargas, gana la última.
                             let mut stop = false;
                             while let Ok(next) = rx.try_recv() {
                                 match next {
-                                    Command::Load(newer) => source = newer,
+                                    Command::Load(newer, by) => {
+                                        source = newer;
+                                        origin = by;
+                                    }
                                     Command::Stop => stop = true,
                                 }
                             }
-                            let _ = worker.load(&source, LoadOrigin::Gui);
+                            let _ = worker.load(&source, origin);
                             if stop {
                                 break;
                             }
@@ -356,18 +404,51 @@ impl SampleLoader {
 
     /// Pide una carga sin bloquear (GUI). El resultado se ve en [`Self::status`].
     pub fn request(&self, source: SampleRef) {
+        self.request_from(source, LoadOrigin::Gui);
+    }
+
+    fn request_from(&self, source: SampleRef, origin: LoadOrigin) {
         *lock(&self.inner.status) = SampleStatus::Loading;
+        if origin == LoadOrigin::Preset {
+            // El sonido ya es el del preset aunque su sample siga cargándose.
+            lock(&self.inner.source).clone_from(&source);
+        }
         let unsent = match &self.commands {
-            Some(tx) => tx.send(Command::Load(source)).err().map(|e| match e.0 {
-                Command::Load(source) => source,
-                Command::Stop => SampleRef::None,
-            }),
+            Some(tx) => tx
+                .send(Command::Load(source, origin))
+                .err()
+                .map(|e| match e.0 {
+                    Command::Load(source, _) => source,
+                    Command::Stop => SampleRef::None,
+                }),
             None => Some(source),
         };
         if let Some(source) = unsent {
             // Sin hilo: se carga aquí mismo.
-            let _ = self.inner.load(&source, LoadOrigin::Gui);
+            let _ = self.inner.load(&source, origin);
         }
+    }
+
+    /// Aplica un preset desde la GUI: los parámetros ya, el sample en segundo plano. Si el
+    /// sample falla, el sampler queda en silencio con el estado `Missing`/`Failed` (FR-1463).
+    pub fn apply_preset(&self, preset: &SamplerPreset, params: &ParamStoreOf<SamplerParamId>) {
+        preset.apply(params);
+        self.request_from(preset.sample.clone(), LoadOrigin::Preset);
+    }
+
+    /// Aplica un preset en el hilo que llama (render, estado del plugin, proyectos).
+    ///
+    /// # Errors
+    /// [`SampleError`] si el sample no se puede cargar: los parámetros quedan aplicados y el
+    /// sampler en silencio (FR-1463).
+    pub fn apply_preset_now(
+        &self,
+        preset: &SamplerPreset,
+        params: &ParamStoreOf<SamplerParamId>,
+        origin: LoadOrigin,
+    ) -> Result<SampleInfo, SampleError> {
+        preset.apply(params);
+        self.inner.load(&preset.sample, origin)
     }
 
     /// Carga ya, en el hilo que llama (render, estado del plugin, proyectos).
@@ -385,6 +466,12 @@ impl SampleLoader {
     /// Estado para el panel.
     pub fn status(&self) -> SampleStatus {
         lock(&self.inner.status).clone()
+    }
+
+    /// Referencia del sample del sonido actual: la del último sample cargado o, si falló el
+    /// de un preset, la del preset (FR-1463).
+    pub fn source(&self) -> SampleRef {
+        lock(&self.inner.source).clone()
     }
 
     /// Último sample cargado (para reconstruir el motor al cambiar de frecuencia).
@@ -519,6 +606,65 @@ mod tests {
                 name: "nada.wav".into()
             }
         );
+    }
+
+    #[test]
+    fn a_preset_with_a_missing_sample_applies_params_and_unloads() {
+        let dir = tempfile::tempdir().unwrap();
+        let good = dir.path().join("good.wav");
+        wav(&good, 4_800);
+        let (mut s, link, shared) = engine();
+        let loader = SampleLoader::new(link);
+        loader.load_now(&path_ref(&good), LoadOrigin::Gui).unwrap();
+        render(&mut s);
+        let mut preset = SamplerPreset::defaults("Perdido");
+        preset.set(SamplerParamId::Root, 48.0);
+        preset.set(SamplerParamId::Mode, 1.0);
+        preset.sample = path_ref(&dir.path().join("borrado.wav"));
+        let result = loader.apply_preset_now(&preset, &shared.params, LoadOrigin::Preset);
+        assert!(result.is_err());
+        assert_eq!(
+            loader.status(),
+            SampleStatus::Missing {
+                name: "borrado.wav".into()
+            }
+        );
+        let applied = SamplerPreset::from_store("Perdido", &shared.params, preset.sample.clone());
+        assert_eq!(applied, preset);
+        assert!(loader.current().is_none(), "el sample anterior se descarga");
+        assert_eq!(
+            loader.source(),
+            preset.sample,
+            "la referencia del preset se conserva"
+        );
+        render(&mut s);
+        assert_eq!(shared.active_sample_id(), 0);
+        s.handle_event(sinte_core::NoteEvent::NoteOn {
+            note: sinte_core::Note::new(60).unwrap(),
+            velocity: 100,
+        });
+        let mut out = [StereoFrame::SILENCE; 256];
+        s.render(&mut out);
+        assert!(
+            out.iter().all(|f| f.l.abs() < 1e-9 && f.r.abs() < 1e-9),
+            "silencio"
+        );
+    }
+
+    #[test]
+    fn a_preset_in_the_background_ends_ready_with_its_factory_sample() {
+        let (_s, link, shared) = engine();
+        let loader = SampleLoader::new(link);
+        let preset = crate::sampler::factory::sampler_factory("Warm Pad").unwrap();
+        loader.apply_preset(&preset, &shared.params);
+        assert_eq!(loader.source(), preset.sample);
+        assert!(preset.matches(&SamplerParamId::ALL.map(|id| shared.params.get(id))));
+        assert!(wait_for(|| matches!(
+            loader.status(),
+            SampleStatus::Ready(ref info)
+                if info.source == SampleRef::Factory(FactorySample::Pad)
+                    && info.display_name == "pad.wav"
+        )));
     }
 
     #[test]

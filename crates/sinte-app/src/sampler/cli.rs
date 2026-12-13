@@ -31,6 +31,8 @@ pub enum SamplerCommand {
     Play(SamplerPlayArgs),
     /// Renderiza una nota a un WAV estéreo f32 (sin audio ni pantalla).
     Render(SamplerRenderArgs),
+    /// Lista los presets de fábrica y de usuario.
+    Presets,
     /// Lista dispositivos de salida de audio y puertos MIDI de entrada.
     Devices,
 }
@@ -41,6 +43,7 @@ impl SamplerCommand {
         match self {
             Self::Play(_) => "play",
             Self::Render(_) => "render",
+            Self::Presets => "presets",
             Self::Devices => "devices",
         }
     }
@@ -62,9 +65,12 @@ pub struct SamplerPlayArgs {
 pub struct SamplerRenderArgs {
     /// Archivo WAV de salida.
     pub output: PathBuf,
-    /// Sample WAV que se toca (obligatorio hasta que existan los presets del sampler).
+    /// Sample WAV que se toca (sustituye al del preset).
     #[arg(long)]
     pub sample: Option<PathBuf>,
+    /// Preset: de fábrica, de usuario o ruta a un `.json` (por defecto «Init»).
+    #[arg(long)]
+    pub preset: Option<String>,
     /// Nota MIDI (C4 = 60).
     #[arg(long, default_value_t = 60, value_parser = clap::value_parser!(u8).range(0..=127))]
     pub note: u8,

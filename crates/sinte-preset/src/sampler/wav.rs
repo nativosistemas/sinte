@@ -4,13 +4,14 @@
 //! caben en el archivo → reserva acotada → lectura muestra a muestra. Ninguna entrada provoca un
 //! panic ni una reserva mayor que `MAX_SAMPLE_FRAMES × 2 × 4` bytes.
 
+use super::factory::FactorySample;
 use sinte_core::constants::{
     MAX_SAMPLE_FILE_BYTES, MAX_SAMPLE_RATE_HZ, MAX_SAMPLE_SECONDS, MIN_SAMPLE_RATE_HZ,
 };
 use sinte_core::sampler::{Channels, SampleBuffer, SampleError, SampleErrorKind};
 use std::cell::Cell;
 use std::fs;
-use std::io::{ErrorKind, Read};
+use std::io::{Cursor, ErrorKind, Read};
 use std::path::Path;
 
 /// Nombre que se muestra de una ruta: el nombre del archivo, nunca la ruta (Principio III).
@@ -234,6 +235,16 @@ fn map_hound(error: hound::Error) -> SampleErrorKind {
         hound::Error::UnfinishedSample => SampleErrorKind::Truncated,
         hound::Error::Unsupported => unsupported("codificación".into()),
     }
+}
+
+/// Decodifica un sample de fábrica (incrustado con `include_bytes!`).
+///
+/// # Errors
+/// [`SampleError`] solo si el WAV incrustado estuviera dañado.
+pub fn load_factory(sample: FactorySample) -> Result<SampleBuffer, SampleError> {
+    let bytes = sample.bytes();
+    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    read_wav(Cursor::new(bytes), len, sample.file_name())
 }
 
 /// Abre `path` y lee el WAV. El tamaño se toma del descriptor ya abierto (sin carrera

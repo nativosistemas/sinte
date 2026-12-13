@@ -9,6 +9,7 @@ use sinte_core::sampler::{Sampler, SamplerShared};
 use sinte_core::{EngineMetrics, ParamSource, event_queue};
 use sinte_gui::sampler::SamplerContext;
 use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader, SampleRef};
+use sinte_preset::sampler::{sampler_factory_presets, sampler_library};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,9 +33,13 @@ pub fn play(args: &SamplerPlayArgs) -> anyhow::Result<()> {
     let shared = Arc::new(SamplerShared::new(Arc::clone(&metrics)));
     let loader = Arc::new(SampleLoader::detached());
     if let Some(path) = &args.sample {
+        // Sobre los parámetros de «Init» (los valores por defecto).
         loader
             .load_now(&sample_ref(path)?, LoadOrigin::Cli)
             .context("no se pudo cargar el sample")?;
+    } else if let Some(init) = sampler_factory_presets().first() {
+        // El sonido inicial es «Init», con su sample de fábrica.
+        let _ = loader.apply_preset_now(init, &shared.params, LoadOrigin::Preset);
     }
     let (gui_tx, gui_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
     let (midi_tx, midi_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
@@ -66,6 +71,7 @@ pub fn play(args: &SamplerPlayArgs) -> anyhow::Result<()> {
         audio_device: audio.as_ref().map(|a| a.description.clone()),
         midi_port: midi.as_ref().map(|m| m.port().to_owned()),
         screenshot: args.play.screenshot.clone(),
+        presets: crate::run::preset_library().map(|lib| sampler_library(lib.dir())),
     };
     sinte_gui::sampler::run(context).map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))?;
     drop(audio);

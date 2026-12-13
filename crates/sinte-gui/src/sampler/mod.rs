@@ -5,7 +5,7 @@ pub mod app;
 pub mod load;
 pub mod panels;
 
-pub use app::{SamplerApp, SamplerContext};
+pub use app::{SamplerApp, SamplerContext, SamplerSound};
 
 /// Título de la ventana.
 pub const WINDOW_TITLE: &str = "Sinte Sampler";
