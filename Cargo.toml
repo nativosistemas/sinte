@@ -22,13 +22,13 @@ sinte-core = { path = "crates/sinte-core" }
 sinte-audio = { path = "crates/sinte-audio" }
 sinte-gui = { path = "crates/sinte-gui", default-features = false }
 sinte-preset = { path = "crates/sinte-preset" }
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 assert_cmd = "2.2.2"
 clack-extensions = "0.2.0"
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-plugin = "0.2.0"
 clap-wrapper = { version = "0.3.1", default-features = false, features = ["vst3", "parallel"] }
-clap = { version = "4.6.7", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 cpal = "0.18.2"
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
@@ -38,7 +38,7 @@ egui-baseview = "0.9.0"
 # Solo build.rs de sinte-app: incrusta icono y VERSIONINFO en los `.exe` de Windows.
 embed-resource = "3.0.12"
 hound = "3.5.1"
-midir = "0.11.1"
+midir = "0.11.2"
 predicates = { version = "3", default-features = false }
 proptest = "1.12.0"
 rtrb = "0.4.1"
