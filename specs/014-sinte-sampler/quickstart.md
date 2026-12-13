@@ -114,3 +114,20 @@ cargo bench -p sinte-core --bench sampler
 Esperado: 8 voces con el sample más largo admitido cuestan menos que Sinte con 8 voces
 (`--bench engine`), y la prueba de carga de un WAV de 60 s termina en menos de 1 s en el equipo de
 referencia.
+
+## Resultado de la validación (T073, 2026-12-13)
+
+Ejecutado en el contenedor de desarrollo (Linux, sin tarjeta de sonido; GUI con `xvfb-run`).
+
+| Paso | Resultado |
+|------|-----------|
+| 1. Gates | `make fmt lint test cov deny audit` en verde. Cobertura de líneas de `sinte-core`: 95,9 % (`sampler/*` entre 86,7 % y 100 %, `voice_alloc.rs` 100 %). |
+| 2. Render | `octava.wav`: 880,05 Hz frente a 440,00 Hz de `la440.wav` (0,09 cents de error). `a.wav` y `b.wav` («Warm Pad», 5 s) idénticos con `cmp`. |
+| 3. Archivos no válidos | `wav_corpus`: 11 pruebas en verde. `render --sample Cargo.toml`: código 1, «Cargo.toml no es un archivo WAV válido.» y sin `x.wav`. Se corrigió que el mensaje salía dos veces (`#[error(transparent)]`). |
+| 4. App | Smoke con `xvfb-run`: código 0, captura `sampler-smoke.ppm` escrita y `sample_loaded` en el log (sin audio en el contenedor: `audio_unavailable`). Los pasos 1–5 con ratón y teclado son manuales: pendientes con T075. |
+| 5. Plugin | `sampler_host`: 6 pruebas en verde. `make plugin` genera `Sinte.clap` y `Sinte.vst3` con los tres instrumentos. La prueba en un DAW queda pendiente (T075). |
+| 6. Studio | Cubierto por `studio_cli_e2e` (render determinista de un proyecto con pista SAMPLER, y sample borrado → aviso y silencio) y por una captura del Studio con una pista SAMPLER y «+ SAMPLER». |
+| 7. Rendimiento | Ver [research.md](research.md) R14: el sampler cuesta 4,9 µs por bloque de 512 frames con 8 voces frente a 169 µs de Sinte; un WAV de 60 s estéreo se carga en 50–96 ms. |
+
+**SC-1410** (una persona que no ha visto la app carga un sonido y toca una melodía en menos de 1 minuto)
+necesita una persona y una pantalla real: queda pendiente junto con T075.

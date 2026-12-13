@@ -99,7 +99,7 @@ fn an_invalid_sample_exits_1_without_writing() {
         .arg(&out)
         .assert()
         .code(1)
-        .stderr(contains("roto.wav no es un archivo WAV"));
+        .stderr(contains("error: roto.wav no es un archivo WAV válido.\n"));
     assert!(!out.exists());
     sampler()
         .args(["render", "--sample"])

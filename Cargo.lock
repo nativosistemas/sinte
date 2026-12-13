@@ -3119,6 +3119,7 @@ dependencies = [
 name = "sinte-preset"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "hound",
  "proptest",
  "rtrb",

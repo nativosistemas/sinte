@@ -23,5 +23,9 @@ harness = false
 name = "drums"
 harness = false
 
+[[bench]]
+name = "sampler"
+harness = false
+
 [lints]
 workspace = true

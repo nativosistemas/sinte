@@ -236,3 +236,21 @@ Cada decisión: **Decisión** · **Por qué** · **Alternativas descartadas**.
   fundía a silencio las notas del primer bloque.
 - **Sin contador de reservas en el test del plugin**: un `GlobalAlloc` de prueba exige `unsafe`, que
   `sinte-plugin` no permite. Lo cubren las pruebas de `sinte-core` (sin reservas en `render`).
+
+## R14. Resultados del benchmark (T069, SC-1408 y SC-1404)
+
+Medido con `cargo bench` (criterion) en el contenedor de CI de desarrollo, a 48 kHz:
+
+| Benchmark | Tiempo (mediana) |
+|-----------|------------------|
+| `sampler/sampler_render_512_poly8_60s` (8 voces en LOOP sobre 60 s estéreo) | 4,9 µs |
+| `sampler/sinte_render_512_poly8` (referencia: Sinte, 8 voces, sierra) | 169 µs |
+| `sample_load/read_wav_60s_stereo_48k_i16` (11 MB) | 50 ms |
+| `sample_load/read_wav_60s_stereo_48k_f32` (23 MB) | 96 ms |
+
+- **SC-1408**: el sampler cuesta unas 35 veces menos que Sinte con las mismas voces. Se comprobó
+  aparte que las 8 voces suenan durante la medida (pico 1,0 y 8 voces activas).
+- **SC-1404**: la carga del WAV más grande admitido a 48 kHz tarda menos de 0,1 s (objetivo: 1 s).
+- **Desviación**: la medida de `read_wav` está en `crates/sinte-preset/benches/sample_load.rs`, no
+  en `sinte-core/benches/sampler.rs`, porque `sinte-core` no hace E/S ni conoce el formato WAV. Se
+  añade `criterion` (ya dependencia del workspace) como dev-dependency de `sinte-preset`.

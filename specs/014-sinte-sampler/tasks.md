@@ -280,13 +280,13 @@ renderizar dos veces: suena igual y los WAV son idénticos (Historia 9).
 
 ## Phase 12: Polish & Cross-Cutting
 
-- [ ] T069 [P] Benchmark `crates/sinte-core/benches/sampler.rs` (SC-1408, SC-1404): 8 voces con el sample más largo admitido en bloques de 512 frames frente a `Engine` con 8 voces, y el tiempo de `read_wav` de un WAV estéreo de 60 s a 48 kHz; anotar los resultados en `research.md`. Si el sampler es más caro o la carga pasa de 1 s, optimizar antes de cerrar la spec.
-- [ ] T070 [P] `make cov`: `sinte-core` ≥ 85 % de líneas con `sampler` y `voice_alloc` incluidos; añadir tests donde falte.
-- [ ] T071 [P] `Makefile`: objetivos `sampler-run`, `sampler-render` y `sampler-smoke` (como los de Drums); `.github/workflows/ci.yml`: paso de smoke de GUI de `sinte-sampler` en el job `gui-smoke`, con su captura en el artefacto.
-- [ ] T072 [P] README (`README.md`): sección «Sinte Sampler» (características, formatos admitidos y límites, uso rápido, render, plugin, la nota de memoria del plan) y fila de la spec 014 en la tabla de artefactos.
-- [ ] T073 Ejecutar entero [quickstart.md](quickstart.md) (pasos 1–7; smoke de la GUI fuera del sandbox) y dejar registrado el resultado en `specs/014-sinte-sampler/quickstart.md`, con la medida de **SC-1410**: una persona que no ha visto la app carga un sonido y toca una melodía; se cronometra desde que abre la app y el objetivo es menos de 1 minuto.
-- [ ] T074 `make fmt lint test cov deny audit` en verde y Sinte, Sinte Drums y Sinte Studio sin cambios de comportamiento (SC-1411).
-- [ ] T075 Prueba manual en un DAW (Bitwig / Reaper / Ardour) y en Windows y macOS: la sección 5 de [quickstart.md](quickstart.md), incluido el diálogo LOAD de `rfd` dentro del editor del plugin. Si no se puede hacer en esta spec, queda pendiente igual que T082 de la spec 009.
+- [x] T069 [P] Benchmark `crates/sinte-core/benches/sampler.rs` (SC-1408, SC-1404): 8 voces con el sample más largo admitido en bloques de 512 frames frente a `Engine` con 8 voces, y el tiempo de `read_wav` de un WAV estéreo de 60 s a 48 kHz; anotar los resultados en `research.md`. Si el sampler es más caro o la carga pasa de 1 s, optimizar antes de cerrar la spec.
+- [x] T070 [P] `make cov`: `sinte-core` ≥ 85 % de líneas con `sampler` y `voice_alloc` incluidos; añadir tests donde falte.
+- [x] T071 [P] `Makefile`: objetivos `sampler-run`, `sampler-render` y `sampler-smoke` (como los de Drums); `.github/workflows/ci.yml`: paso de smoke de GUI de `sinte-sampler` en el job `gui-smoke`, con su captura en el artefacto.
+- [x] T072 [P] README (`README.md`): sección «Sinte Sampler» (características, formatos admitidos y límites, uso rápido, render, plugin, la nota de memoria del plan) y fila de la spec 014 en la tabla de artefactos.
+- [x] T073 Ejecutar entero [quickstart.md](quickstart.md) (pasos 1–7; smoke de la GUI fuera del sandbox) y dejar registrado el resultado en `specs/014-sinte-sampler/quickstart.md`, con la medida de **SC-1410**: una persona que no ha visto la app carga un sonido y toca una melodía; se cronometra desde que abre la app y el objetivo es menos de 1 minuto.
+- [x] T074 `make fmt lint test cov deny audit` en verde y Sinte, Sinte Drums y Sinte Studio sin cambios de comportamiento (SC-1411).
+- [ ] T075 (pendiente: necesita un DAW y Windows / macOS) Prueba manual en un DAW (Bitwig / Reaper / Ardour) y en Windows y macOS: la sección 5 de [quickstart.md](quickstart.md), incluido el diálogo LOAD de `rfd` dentro del editor del plugin. Si no se puede hacer en esta spec, queda pendiente igual que T082 de la spec 009.
 
 ---
 

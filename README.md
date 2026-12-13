@@ -1,13 +1,14 @@
 # Sinte
 
-Tres programas de música escritos en Rust, más un plugin para DAW:
+Cuatro programas de música escritos en Rust, más un plugin para DAW:
 
 | Programa | Binario | Qué es |
 |----------|---------|--------|
 | **Sinte Osc** | `sinte-osc` | Sintetizador de un oscilador: filtro, LFO, efectos y presets |
 | **Sinte Drums** | `sinte-drums` | Caja de ritmos de síntesis con secuenciador de 16 pasos |
-| **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte y Sinte Drums, grábalas y exporta a WAV |
-| **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte» y «Sinte Drums» dentro de un DAW |
+| **Sinte Sampler** | `sinte-sampler` | Sampler: carga un WAV y tócalo por todo el teclado, con ADSR, filtro y efectos |
+| **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte, Sinte Drums y Sinte Sampler, grábalas y exporta a WAV |
+| **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte», «Sinte Drums» y «Sinte Sampler» dentro de un DAW |
 
 ## Descargar
 
@@ -164,9 +165,48 @@ cargo run --release -p sinte-app --bin sinte-drums -- render --preset "808 Basic
 cargo run --release -p sinte-app --bin sinte-drums -- render --preset House --tempo 124 --swing 58 --pattern 2 house.wav
 ```
 
+## Sinte Sampler
+
+Tercer instrumento (spec 014): carga **un** sample WAV y lo toca en todo el teclado, con el mismo tema y
+los mismos widgets que Sinte.
+
+- Formatos: WAV PCM entero de 16, 24 o 32 bits y WAV de coma flotante de 32 bits, mono o estéreo, de
+  8 kHz a 192 kHz. Límites: 60 s y 64 MiB. Un archivo dañado o fuera de límites se rechaza con el motivo
+  en español y el sample anterior sigue cargado.
+- Carga con **LOAD** (diálogo de archivo) o arrastrando el WAV a la ventana. La carga ocurre fuera del
+  hilo de audio y cambiar de sample nunca corta el audio (fundido de declick).
+- ROOT, TRANSPOSE y FINE; START / END; modo ONE-SHOT o LOOP con LOOP START / LOOP END y XFADE (fundido del bucle);
+  hasta 8 voces con robo de voces; velocidad (VELOCITY), ADSR, filtro con su envolvente y los efectos
+  de Sinte (chorus, delay, reverb).
+- Presets en JSON (`sinte-sampler-preset`) en la subcarpeta `sampler/` del directorio de presets. Guardan
+  la ruta del sample, no el audio. Si el sample falta, el preset se carga en silencio y lo avisa. 4 presets
+  de fábrica con sus samples incluidos en el binario: Init, Pluck, Warm Pad y Sub Bass.
+- Plugin «Sinte Sampler» en el mismo `Sinte.clap` / `Sinte.vst3`; el proyecto del DAW guarda la ruta del
+  sample. Pista **SAMPLER** en Sinte Studio.
+- **Memoria**: el sample se guarda en memoria como `f32`. Un sample estéreo de 60 s a 192 kHz ocupa unos
+  88 MiB; con 8 pistas SAMPLER en el Studio, el peor caso ronda 700 MiB.
+
+```bash
+make sampler-run                                  # abre el sampler
+```
+
+```bash
+cargo run --release -p sinte-app --bin sinte-sampler -- play --sample mi-sonido.wav
+```
+
+```bash
+cargo run --release -p sinte-app --bin sinte-sampler -- render --preset Pluck --note 60 pluck.wav
+```
+
+```bash
+cargo run --release -p sinte-app --bin sinte-sampler -- render --sample mi-sonido.wav --note 48 --duration 2 grave.wav
+```
+
+`sinte-sampler presets` lista los presets de fábrica y de usuario.
+
 ## Sinte Studio: tocar en vivo y grabar
 
-`sinte-studio` junta pistas de Sinte y de Sinte Drums en un estudio pequeño (spec 010): tocas en vivo
+`sinte-studio` junta pistas de Sinte, Sinte Drums y Sinte Sampler en un estudio pequeño (spec 010): tocas en vivo
 la pista seleccionada (teclado del ordenador o MIDI), grabas lo que tocas como clips en una línea de
 tiempo, mezclas y exportas la canción a WAV.
 
@@ -175,7 +215,7 @@ make studio-run                                   # abre el estudio
 cargo run --release -p sinte-app --bin sinte-studio -- render mi-cancion.json mi-cancion.wav
 ```
 
-- **+ SINTE / + DRUMS** añaden pistas (hasta 8); la última queda seleccionada y recibe lo que tocas.
+- **+ SINTE / + DRUMS / + SAMPLER** añaden pistas (hasta 8); la última queda seleccionada y recibe lo que tocas.
 - **REC** (`R`) graba en la pista seleccionada; **STOP** (`espacio`) crea el clip. Lo ya grabado
   sigue sonando mientras grabas encima. **METRO** activa el clic (nunca sale en la exportación).
 - Los clips se arrastran (ajuste a la negra); **DUP** (`Ctrl+D`), **DEL** (`Supr`), **UNDO**
@@ -241,6 +281,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 010: estudio «Sinte Studio» | [specs/010-sinte-studio/spec.md](specs/010-sinte-studio/spec.md) |
 | Spec 011: automatización en Sinte Studio | [specs/011-studio-automation/spec.md](specs/011-studio-automation/spec.md) |
 | Spec 012: sub-oscilador, PWM y chorus | [specs/012-juno-sub-pwm-chorus/spec.md](specs/012-juno-sub-pwm-chorus/spec.md) |
+| Spec 014: sampler «Sinte Sampler» | [specs/014-sinte-sampler/spec.md](specs/014-sinte-sampler/spec.md) |
 | Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
 | Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
 | Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |

@@ -62,7 +62,7 @@ pub enum RenderError {
     #[error("la canción dura {0:.1} s; el máximo es {max} s", max = crate::studio::render::MAX_SONG_SECONDS)]
     SongTooLong(f64),
     /// El sample no se pudo cargar (spec 014): el mensaje es el de `SampleError`.
-    #[error("{0}")]
+    #[error(transparent)]
     Sample(#[from] sinte_core::sampler::SampleError),
     /// No hay sample que renderizar (spec 014).
     #[error("el preset «{0}» no tiene sample; usa --sample")]
