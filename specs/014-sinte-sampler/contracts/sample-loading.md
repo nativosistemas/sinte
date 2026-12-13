@@ -18,10 +18,10 @@ finito. Los valores fuera de `[-1, 1]` en float se conservan (el limitador de sa
 
 ```rust
 /// Lee y valida un WAV (research R3). Función pura sobre un lector; no hace panic con ninguna entrada.
-pub fn read_wav<R: Read + Seek>(reader: R, file_len: u64, name: &str) -> Result<SampleBuffer, SampleError>;
+pub fn read_wav<R: Read>(reader: R, file_len: u64, name: &str) -> Result<SampleBuffer, SampleError>;
 
 /// Abre `path` (sin carrera comprobar/usar: tamaño leído del descriptor abierto) y llama a `read_wav`.
-pub fn load_path(path: &Path) -> Result<LoadedSample, SampleError>;
+pub fn load_path(path: &Path, id: u64) -> Result<LoadedSample, SampleError>;
 /// Sample de fábrica incrustado, decodificado con `read_wav`.
 pub fn load_factory(id: FactorySample) -> Result<LoadedSample, SampleError>;
 
@@ -32,9 +32,10 @@ pub struct SampleLoader { /* SampleLink, hilo sample-loader, estado compartido c
 impl SampleLoader {
     pub fn new(link: SampleLink) -> Self;          // arranca el hilo sample-loader
     pub fn request(&self, source: SampleRef);      // asíncrono (GUI): no bloquea
-    pub fn load_now(&self, source: SampleRef) -> Result<SampleInfo, SampleError>; // síncrono
+    pub fn load_now(&self, source: &SampleRef, origin: LoadOrigin) -> Result<SampleInfo, SampleError>; // síncrono
     pub fn status(&self) -> SampleStatus;          // para el panel
     pub fn current(&self) -> Option<Arc<SampleBuffer>>; // para reconstruir el motor (cambio de frecuencia)
+    pub fn service(&self);                         // vacía el retiro y reintenta el swap pendiente
 }
 ```
 
