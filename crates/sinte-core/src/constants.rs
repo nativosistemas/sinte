@@ -252,3 +252,5 @@ pub const SAMPLE_RETIRE_QUEUE: usize = 4;
 pub const SAMPLE_RETIRE_POLL_MS: u64 = 100;
 /// Pares mínimo/máximo de la vista de la forma de onda.
 pub const SAMPLE_OVERVIEW_POINTS: usize = 512;
+/// Release por defecto del sampler, en milisegundos (data-model de la spec 014).
+pub const SAMPLER_DEFAULT_RELEASE_MS: f32 = 150.0;

@@ -125,13 +125,13 @@ son exactamente los de la clave homónima de `ParamId` (se comparten las constan
 
 ### FILTER (9)
 
-`filter_type`, `cutoff`, `resonance`, `filter_env`, `key_track`, `filter_attack`, `filter_decay`,
+`filter_type`, `cutoff`, `resonance`, `filter_env_amount`, `key_track`, `filter_attack`, `filter_decay`,
 `filter_sustain`, `filter_release` (# 14–22): todos = Sinte, salvo el defecto de `cutoff` =
 `MAX_CUTOFF_HZ` (filtro abierto: el sample suena igual que el archivo).
 
 ### EFFECTS (7)
 
-`chorus`, `delay_time`, `delay_feedback`, `delay_mix`, `reverb_size`, `reverb_damp`, `reverb_mix`
+`chorus_mode`, `delay_time`, `delay_feedback`, `delay_mix`, `reverb_size`, `reverb_damp`, `reverb_mix`
 (# 23–29): todos = Sinte (mezclas en 0 por defecto: efectos apagados).
 
 ### OUTPUT (2)

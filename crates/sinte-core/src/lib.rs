@@ -35,6 +35,7 @@ pub mod shaper;
 pub mod smoother;
 pub mod studio;
 pub mod voice;
+pub mod voice_alloc;
 pub mod waveform;
 
 pub use engine::Engine;

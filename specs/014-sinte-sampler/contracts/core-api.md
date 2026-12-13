@@ -44,7 +44,7 @@ pub fn fraction_to_frame(fraction: f32, frames: u32) -> u32;
 ```rust
 pub struct SampleBuffer { /* ver data-model */ }
 impl SampleBuffer {
-    pub fn new(channels: Channels, sample_rate_hz: u32, data: Box<[f32]>) -> Result<Self, SampleError>;
+    pub fn new(channels: Channels, sample_rate_hz: u32, data: Box<[f32]>) -> Result<Self, SampleErrorKind>;
     pub fn frame(&self, index: usize) -> StereoFrame;      // RT; fuera de rango ⇒ silencio
     pub fn frames(&self) -> u32;
     pub fn sample_rate_hz(&self) -> u32;
