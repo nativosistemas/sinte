@@ -16,6 +16,7 @@ pub mod keyboard;
 pub mod layout;
 pub mod pad;
 pub mod panels;
+pub mod play;
 pub mod preset_bar;
 pub mod screenshot;
 pub mod studio;
