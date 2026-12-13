@@ -62,7 +62,7 @@ jobs:
         with: { path: dist, merge-multiple: true }
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with: { toolchain: "1.99.1" }
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with: { tool: cargo-cyclonedx }
       - name: SBOM CycloneDX
         run: cargo cyclonedx --format json --all && find . -name '*.cdx.json' -not -path './dist/*' -exec cp {} dist/ \;
