@@ -3106,10 +3106,12 @@ dependencies = [
  "clap-wrapper",
  "egui",
  "egui-baseview",
+ "hound",
  "serde_json",
  "sinte-core",
  "sinte-gui",
  "sinte-preset",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

@@ -30,6 +30,8 @@ egui-baseview.workspace = true
 
 [dev-dependencies]
 clack-host.workspace = true
+hound.workspace = true
+tempfile.workspace = true
 clack-extensions = { workspace = true, features = ["clack-host"] }
 
 # Mismos lints que el workspace salvo `unsafe_code`: `deny` en lugar de `forbid`, porque las

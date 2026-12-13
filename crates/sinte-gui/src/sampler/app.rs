@@ -71,6 +71,8 @@ pub struct SamplerContext {
     pub screenshot: Option<std::path::PathBuf>,
     /// Presets de usuario (`<dir de presets>/sampler/`); `None`: solo los de fábrica.
     pub presets: Option<SamplerLibrary>,
+    /// `true` si se aceptan archivos arrastrados a la ventana (en el plugin no: FR-1454).
+    pub accept_drops: bool,
 }
 
 /// Panel del sampler.
@@ -135,7 +137,9 @@ impl SamplerApp {
         self.play
             .handle_keyboard(ui, self.ctx.notes.as_mut(), typing);
         let dropped = ui.input(|i| last_dropped_path(&i.raw.dropped_files));
-        if let Some(path) = dropped {
+        if self.ctx.accept_drops
+            && let Some(path) = dropped
+        {
             self.request(&path);
         }
         let status = self.ctx.loader.status();

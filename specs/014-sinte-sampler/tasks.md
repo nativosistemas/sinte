@@ -243,13 +243,13 @@ instancia, restaura y renderiza: mismos bytes (Historia 7).
 
 ### Tests
 
-- [ ] T059 [P] [US7] Test de contrato `crates/sinte-plugin/tests/sampler_host.rs` con `clack-host`: los seis puntos de [plugin.md](contracts/plugin.md#pruebas-de-contrato-anfitrión-clack-host-en-proceso), incluidos que «Sinte» y «Sinte Drums» mantienen descriptor y parámetros, que `deactivate` → `activate` a otra frecuencia (44,1 → 96 kHz) mantiene el tono correcto sin un `sample_loaded` nuevo (caso límite de cambio de frecuencia), el estado con ruta inexistente (`Missing` y silencio) y `process` sin reservas ni locks con 50 swaps pedidos durante el render.
+- [x] T059 [P] [US7] Test de contrato `crates/sinte-plugin/tests/sampler_host.rs` con `clack-host`: los seis puntos de [plugin.md](contracts/plugin.md#pruebas-de-contrato-anfitrión-clack-host-en-proceso), incluidos que «Sinte» y «Sinte Drums» mantienen descriptor y parámetros, que `deactivate` → `activate` a otra frecuencia (44,1 → 96 kHz) mantiene el tono correcto sin un `sample_loaded` nuevo (caso límite de cambio de frecuencia), el estado con ruta inexistente (`Missing` y silencio) y `process` sin reservas ni locks con 50 swaps pedidos durante el render.
 
 ### Implementación
 
-- [ ] T060 [US7] `crates/sinte-plugin/src/sampler/{mod,plugin,params,extensions}.rs`: descriptor `rs.sinte.sampler` («Sinte Sampler», características `instrument`, `sampler`, `stereo`), 32 parámetros con id = `SamplerParamId::index()` y el saneado de `params.rs`, puertos de notas y audio, y el ciclo de vida de la tabla de [plugin.md](contracts/plugin.md#ciclo-de-vida) (`activate` recrea `Sampler` con `loader.current()`); `process` cumple las reglas del callback de audio.
-- [ ] T061 [US7] Estado en `crates/sinte-plugin/src/sampler/state.rs`: guardar el `SamplerPreset` actual (≤ 64 KiB) y, al cargar, aplicar parámetros y `load_now` del sample en el hilo principal; estado inválido ⇒ rechazado sin cambios.
-- [ ] T062 [US7] Tercer descriptor en la fábrica de `crates/sinte-plugin/src/entry.rs` y editor con el panel de `sinte_gui::sampler` (LOAD con `rfd` en el hilo principal; sin arrastrar y soltar, FR-1454) (T059 en verde).
+- [x] T060 [US7] `crates/sinte-plugin/src/sampler/{mod,plugin,params,extensions}.rs`: descriptor `rs.sinte.sampler` («Sinte Sampler», características `instrument`, `sampler`, `stereo`), 32 parámetros con id = `SamplerParamId::index()` y el saneado de `params.rs`, puertos de notas y audio, y el ciclo de vida de la tabla de [plugin.md](contracts/plugin.md#ciclo-de-vida) (`activate` recrea `Sampler` con `loader.current()`); `process` cumple las reglas del callback de audio.
+- [x] T061 [US7] Estado en `crates/sinte-plugin/src/sampler/state.rs`: guardar el `SamplerPreset` actual (≤ 64 KiB) y, al cargar, aplicar parámetros y `load_now` del sample en el hilo principal; estado inválido ⇒ rechazado sin cambios.
+- [x] T062 [US7] Tercer descriptor en la fábrica de `crates/sinte-plugin/src/entry.rs` y editor con el panel de `sinte_gui::sampler` (LOAD con `rfd` en el hilo principal; sin arrastrar y soltar, FR-1454) (T059 en verde).
 
 **Checkpoint**: Historias 1–8 funcionan.
 

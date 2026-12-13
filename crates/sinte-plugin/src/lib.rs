@@ -13,8 +13,9 @@
 //! - [`plugin`]: ciclo de vida y proceso de audio CLAP (con `clack`).
 //! - [`extensions`]: puertos, parámetros y estado ante el anfitrión.
 //! - [`editor`]: el panel incrustado en la ventana del DAW (común a los dos instrumentos).
-//! - [`entry`]: la fábrica con «Sinte» y «Sinte Drums» (spec 009).
+//! - [`entry`]: la fábrica con «Sinte», «Sinte Drums» y «Sinte Sampler».
 //! - [`drums`]: el plugin de la caja de ritmos.
+//! - [`sampler`]: el plugin del sampler (spec 014).
 //!
 //! El formato VST3 lo aporta `clap-wrapper`, que envuelve el mismo plugin CLAP.
 //!
@@ -28,12 +29,14 @@ pub mod entry;
 pub mod extensions;
 pub mod params;
 pub mod plugin;
+pub mod sampler;
 pub mod state;
 pub mod sync;
 pub mod synth;
 
 pub use drums::{DRUMS_PLUGIN_ID, DRUMS_PLUGIN_NAME, DrumsPlugin};
 pub use plugin::{PLUGIN_ID, PLUGIN_NAME, SintePlugin};
+pub use sampler::{SAMPLER_PLUGIN_ID, SAMPLER_PLUGIN_NAME, SamplerPlugin};
 
 clack_plugin::clack_export_entry!(entry::SinteEntry);
 

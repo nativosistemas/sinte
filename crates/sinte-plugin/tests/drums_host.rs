@@ -215,14 +215,17 @@ fn the_factory_lists_sinte_and_sinte_drums() {
     let entry = entry();
     let factory = entry.get_plugin_factory().unwrap();
     let descriptors: Vec<_> = factory.plugin_descriptors().collect();
-    assert_eq!(descriptors.len(), 2);
+    // Spec 014 añade «Sinte Sampler» al final: los dos primeros no cambian.
+    assert_eq!(descriptors.len(), 3);
     let ids: Vec<_> = descriptors
         .iter()
+        .take(2)
         .map(|d| d.id().unwrap().to_str().unwrap().to_owned())
         .collect();
     assert_eq!(ids, [PLUGIN_ID, DRUMS_PLUGIN_ID]);
     let names: Vec<_> = descriptors
         .iter()
+        .take(2)
         .map(|d| d.name().unwrap().to_str().unwrap().to_owned())
         .collect();
     assert_eq!(names, [PLUGIN_NAME, DRUMS_PLUGIN_NAME]);

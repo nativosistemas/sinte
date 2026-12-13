@@ -72,6 +72,7 @@ pub fn play(args: &SamplerPlayArgs) -> anyhow::Result<()> {
         midi_port: midi.as_ref().map(|m| m.port().to_owned()),
         screenshot: args.play.screenshot.clone(),
         presets: crate::run::preset_library().map(|lib| sampler_library(lib.dir())),
+        accept_drops: true,
     };
     sinte_gui::sampler::run(context).map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))?;
     drop(audio);

@@ -209,8 +209,12 @@ impl Inner {
     }
 
     fn send(&self, buffer: Option<Arc<SampleBuffer>>, id: u64) {
-        lock(&self.current).clone_from(&buffer);
-        self.current_id.store(id, Ordering::Relaxed);
+        {
+            // Sample e id cambian juntos (`current_sample` los lee con el mismo cerrojo).
+            let mut current = lock(&self.current);
+            current.clone_from(&buffer);
+            self.current_id.store(id, Ordering::Relaxed);
+        }
         // Un swap anterior que aún no entró se sustituye (y se suelta aquí, no en el audio).
         *lock(&self.pending) = Some(SampleSwap { buffer, id });
         self.drain_retired();
@@ -402,6 +406,20 @@ impl SampleLoader {
         self.inner.flush();
     }
 
+    /// Conecta un motor creado ya con el sample `id` (de [`Self::current_sample`]): no se le
+    /// reenvía ese sample (un swap haría un fundido de las voces). Un swap más nuevo pendiente
+    /// sí se entrega.
+    pub fn attach_synced(&self, link: SampleLink, id: u64) {
+        *lock(&self.inner.link) = Some(link);
+        {
+            let mut pending = lock(&self.inner.pending);
+            if pending.as_ref().is_some_and(|swap| swap.id == id) {
+                *pending = None;
+            }
+        }
+        self.inner.flush();
+    }
+
     /// Pide una carga sin bloquear (GUI). El resultado se ve en [`Self::status`].
     pub fn request(&self, source: SampleRef) {
         self.request_from(source, LoadOrigin::Gui);
@@ -472,6 +490,15 @@ impl SampleLoader {
     /// de un preset, la del preset (FR-1463).
     pub fn source(&self) -> SampleRef {
         lock(&self.inner.source).clone()
+    }
+
+    /// Último sample cargado y el id de su carga (para crear un motor nuevo ya con él).
+    pub fn current_sample(&self) -> (Option<Arc<SampleBuffer>>, u64) {
+        let buffer = lock(&self.inner.current);
+        (
+            buffer.clone(),
+            self.inner.current_id.load(Ordering::Relaxed),
+        )
     }
 
     /// Último sample cargado (para reconstruir el motor al cambiar de frecuencia).
@@ -606,6 +633,31 @@ mod tests {
                 name: "nada.wav".into()
             }
         );
+    }
+
+    #[test]
+    fn attach_synced_does_not_resend_what_the_engine_already_has() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.wav");
+        wav(&path, 4_800);
+        let loader = SampleLoader::detached();
+        loader
+            .load_now(&path_ref(&path), LoadOrigin::State)
+            .unwrap();
+        let (buffer, id) = loader.current_sample();
+        assert!(buffer.is_some() && id > 0);
+        let (mut s, link, shared) = engine();
+        s.set_sample_immediate(buffer, id);
+        loader.attach_synced(link, id);
+        s.handle_event(sinte_core::NoteEvent::NoteOn {
+            note: sinte_core::Note::new(60).unwrap(),
+            velocity: 100,
+        });
+        let mut out = [StereoFrame::SILENCE; 256];
+        s.render(&mut out);
+        assert_eq!(shared.active_sample_id(), id);
+        // Sin swap redundante la nota no se apaga con un fundido al empezar.
+        assert!(out[200..].iter().any(|f| f.l.abs() > 0.01));
     }
 
     #[test]
