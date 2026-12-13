@@ -197,11 +197,11 @@ fallan sin escribir nada (Historia 6, SC-1407).
 
 ### Tests
 
-- [ ] T049 [P] [US6] Test e2e `crates/sinte-app/tests/sampler_cli_e2e.rs` (con `assert_cmd`) de [cli.md](contracts/cli.md): `render --sample` con un WAV generado en el test escribe un WAV de `duration + tail` s a la frecuencia pedida; dos ejecuciones iguales dan los mismos bytes; código 1 y mensaje de `SampleError` con un sample inválido, sin crear la salida; código 2 con `--note 128`, `--velocity 0`, `--duration 61`, `--sample-rate 22050`, salida existente sin `--force` y `render` sin `--sample` (hasta la Fase 9 no hay presets).
+- [x] T049 [P] [US6] Test e2e `crates/sinte-app/tests/sampler_cli_e2e.rs` (con `assert_cmd`) de [cli.md](contracts/cli.md): `render --sample` con un WAV generado en el test escribe un WAV de `duration + tail` s a la frecuencia pedida; dos ejecuciones iguales dan los mismos bytes; código 1 y mensaje de `SampleError` con un sample inválido, sin crear la salida; código 2 con `--note 128`, `--velocity 0`, `--duration 61`, `--sample-rate 22050`, salida existente sin `--force` y `render` sin `--sample` (hasta la Fase 9 no hay presets).
 
 ### Implementación
 
-- [ ] T050 [US6] `sinte-sampler render` en `crates/sinte-app/src/sampler/{cli,render}.rs`: validación de opciones, `load_now`, `set_sample_immediate`, Note On en el frame 0 y Note Off en `duration`, escritura con `hound` igual que `sinte render`, y los eventos `render_started`/`render_finished` (T049 en verde). Hasta la Fase 9, `--sample` es obligatorio: sin él, código 2; la Fase 9 añade `--preset`.
+- [x] T050 [US6] `sinte-sampler render` en `crates/sinte-app/src/sampler/{cli,render}.rs`: validación de opciones, `load_now`, `set_sample_immediate`, Note On en el frame 0 y Note Off en `duration`, escritura con `hound` igual que `sinte render`, y los eventos `render_started`/`render_finished` (T049 en verde). Hasta la Fase 9, `--sample` es obligatorio: sin él, código 2; la Fase 9 añade `--preset`.
 
 **Checkpoint**: Historias 1–6 funcionan; la parte P1 está completa.
 

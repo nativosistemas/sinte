@@ -4,11 +4,14 @@
 
 use clap::Parser;
 use sinte_app::logging;
+use sinte_app::render::RenderError;
 use sinte_app::sampler::cli::{SamplerCli, SamplerCommand, SamplerPlayArgs};
+use sinte_app::sampler::render::{SamplerRenderRequest, render_to_wav};
 use std::io::Write;
 use std::process::ExitCode;
 
 const EXIT_RUNTIME: u8 = 1;
+const EXIT_USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     let cli = SamplerCli::parse();
@@ -32,7 +35,10 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             eprintln!("error: {error:#}");
-            ExitCode::from(EXIT_RUNTIME)
+            let usage = error
+                .downcast_ref::<RenderError>()
+                .is_some_and(RenderError::is_usage);
+            ExitCode::from(if usage { EXIT_USAGE } else { EXIT_RUNTIME })
         }
     }
 }
@@ -40,6 +46,20 @@ fn main() -> ExitCode {
 fn execute(command: SamplerCommand) -> anyhow::Result<()> {
     match command {
         SamplerCommand::Play(args) => sinte_app::sampler::run::play(&args),
+        SamplerCommand::Render(args) => {
+            let request = SamplerRenderRequest::from_args(&args)?;
+            let summary = render_to_wav(&request)?;
+            let mut out = std::io::stdout().lock();
+            writeln!(
+                out,
+                "{}: {} frames, {} Hz, 2 canales, f32 ({} ms)",
+                request.output.display(),
+                summary.frames,
+                request.sample_rate.hz(),
+                summary.elapsed_ms
+            )?;
+            Ok(())
+        }
         SamplerCommand::Devices => list_devices(),
     }
 }
