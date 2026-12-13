@@ -3118,6 +3118,7 @@ name = "sinte-preset"
 version = "0.1.0"
 dependencies = [
  "hound",
+ "proptest",
  "rtrb",
  "serde_json",
  "sinte-core",

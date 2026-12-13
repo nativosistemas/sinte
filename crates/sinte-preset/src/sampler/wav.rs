@@ -8,6 +8,7 @@ use sinte_core::constants::{
     MAX_SAMPLE_FILE_BYTES, MAX_SAMPLE_RATE_HZ, MAX_SAMPLE_SECONDS, MIN_SAMPLE_RATE_HZ,
 };
 use sinte_core::sampler::{Channels, SampleBuffer, SampleError, SampleErrorKind};
+use std::cell::Cell;
 use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
@@ -31,46 +32,96 @@ pub fn read_wav<R: Read>(
     if file_len > MAX_SAMPLE_FILE_BYTES {
         return Err(error(SampleErrorKind::TooLarge));
     }
-    // Nunca se lee más allá del tamaño declarado del archivo.
-    let mut wav = hound::WavReader::new(reader.take(file_len)).map_err(|e| error(map_hound(e)))?;
+    // Nunca se lee más allá del tamaño declarado del archivo; el contador dice cuánto ocupa la
+    // cabecera para saber qué parte del archivo queda para los datos.
+    let read = Cell::new(0);
+    let mut counted = Counting {
+        inner: reader.take(file_len),
+        read: &read,
+        prefix: [0; PREFIX_BYTES],
+    };
+    let wav = match hound::WavReader::new(&mut counted) {
+        Ok(wav) => wav,
+        Err(e) => {
+            let seen = usize::try_from(read.get()).map_or(PREFIX_BYTES, |n| n.min(PREFIX_BYTES));
+            let prefix = counted.prefix.get(..seen).unwrap_or_default();
+            return Err(error(map_header(e, file_len, prefix)));
+        }
+    };
+    let header_len = read.get();
+    read_body(wav, file_len.saturating_sub(header_len)).map_err(error)
+}
+
+/// Valida el formato y la duración declarados y lee los datos (que ocupan como mucho
+/// `data_room` bytes del archivo).
+fn read_body<R: Read>(
+    mut wav: hound::WavReader<R>,
+    data_room: u64,
+) -> Result<SampleBuffer, SampleErrorKind> {
     let spec = wav.spec();
     let channels = match spec.channels {
         1 => Channels::Mono,
         2 => Channels::Stereo,
-        n => return Err(error(unsupported(format!("{n} canales")))),
+        n => return Err(unsupported(format!("{n} canales"))),
     };
     if !(MIN_SAMPLE_RATE_HZ..=MAX_SAMPLE_RATE_HZ).contains(&spec.sample_rate) {
-        return Err(error(unsupported(format!(
+        return Err(unsupported(format!(
             "frecuencia de {} Hz",
             spec.sample_rate
-        ))));
+        )));
     }
     let bytes_per_sample = match (spec.sample_format, spec.bits_per_sample) {
         (hound::SampleFormat::Int, 16) => 2,
         (hound::SampleFormat::Int, 24) => 3,
         (hound::SampleFormat::Int | hound::SampleFormat::Float, 32) => 4,
         (hound::SampleFormat::Int, bits) => {
-            return Err(error(unsupported(format!("PCM de {bits} bits"))));
+            return Err(unsupported(format!("PCM de {bits} bits")));
         }
         (hound::SampleFormat::Float, bits) => {
-            return Err(error(unsupported(format!("float de {bits} bits"))));
+            return Err(unsupported(format!("float de {bits} bits")));
         }
     };
     let frames = wav.duration();
     if frames == 0 {
-        return Err(error(SampleErrorKind::Empty));
-    }
-    if u64::from(frames) > u64::from(MAX_SAMPLE_SECONDS) * u64::from(spec.sample_rate) {
-        return Err(error(SampleErrorKind::TooLong));
+        return Err(SampleErrorKind::Empty);
     }
     let samples = u64::from(frames) * u64::from(spec.channels);
     // Los datos declarados tienen que caber en el archivo antes de reservar nada.
-    if samples * bytes_per_sample > file_len {
-        return Err(error(SampleErrorKind::Truncated));
+    if samples * bytes_per_sample > data_room {
+        return Err(SampleErrorKind::Truncated);
     }
-    let capacity = usize::try_from(samples).map_err(|_| error(SampleErrorKind::TooLong))?;
-    let data = read_samples(&mut wav, spec, capacity).map_err(error)?;
-    SampleBuffer::new(channels, spec.sample_rate, data.into_boxed_slice()).map_err(error)
+    if u64::from(frames) > u64::from(MAX_SAMPLE_SECONDS) * u64::from(spec.sample_rate) {
+        return Err(SampleErrorKind::TooLong);
+    }
+    let capacity = usize::try_from(samples).map_err(|_| SampleErrorKind::TooLong)?;
+    let data = read_samples(&mut wav, spec, capacity)?;
+    SampleBuffer::new(channels, spec.sample_rate, data.into_boxed_slice())
+}
+
+/// Bytes iniciales que se guardan para explicar un error de cabecera.
+const PREFIX_BYTES: usize = 64;
+
+/// Lector que cuenta los bytes que entrega y guarda los primeros `PREFIX_BYTES`.
+struct Counting<'a, R> {
+    inner: R,
+    read: &'a Cell<u64>,
+    prefix: [u8; PREFIX_BYTES],
+}
+
+impl<R: Read> Read for Counting<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        let start = self.read.get();
+        if let Ok(start) = usize::try_from(start)
+            && let Some(room) = self.prefix.get_mut(start..)
+        {
+            for (slot, byte) in room.iter_mut().zip(buf.iter().take(n)) {
+                *slot = *byte;
+            }
+        }
+        self.read.set(start + n as u64);
+        Ok(n)
+    }
 }
 
 /// Lee `capacity` muestras ya acotadas y las convierte a `f32`.
@@ -122,10 +173,55 @@ fn unsupported(detail: String) -> SampleErrorKind {
     SampleErrorKind::Unsupported { detail }
 }
 
-/// Traduce los errores de `hound` a motivos del usuario.
+/// Tamaño mínimo de una cabecera RIFF/WAVE: un archivo más corto no es un WAV.
+const RIFF_HEADER_BYTES: u64 = 12;
+
+/// Códigos de formato admitidos: PCM, IEEE float y `WAVE_FORMAT_EXTENSIBLE`.
+const SUPPORTED_FORMAT_TAGS: [u16; 3] = [0x0001, 0x0003, 0xFFFE];
+
+/// Código de formato del primer bloque `fmt ` de la cabecera, si está en `prefix`.
+fn format_tag(prefix: &[u8]) -> Option<u16> {
+    if prefix.get(..4)? != b"RIFF" || prefix.get(8..12)? != b"WAVE" {
+        return None;
+    }
+    let at = prefix.windows(4).position(|w| w == b"fmt ")?;
+    match prefix.get(at + 8..at + 10)? {
+        &[low, high] => Some(u16::from_le_bytes([low, high])),
+        _ => None,
+    }
+}
+
+/// Traduce los errores de `hound` al leer la cabecera. `prefix` son los primeros bytes leídos:
+/// un WAV con una codificación no admitida (ADPCM, µ-law…) puede fallar antes en `hound` por
+/// una comprobación genérica, pero es «no admitido», no «no es un WAV».
+fn map_header(error: hound::Error, file_len: u64, prefix: &[u8]) -> SampleErrorKind {
+    if let Some(tag) = format_tag(prefix)
+        && !SUPPORTED_FORMAT_TAGS.contains(&tag)
+    {
+        return unsupported(format!("codificación {tag:#06x}"));
+    }
+    match error {
+        hound::Error::IoError(_) if file_len < RIFF_HEADER_BYTES => SampleErrorKind::NotWav,
+        // `hound` rechaza con un error de formato los float distintos de 32 bits, los PCM de 8
+        // bits en `WAVEFORMATEX` y las codificaciones de menos de un byte (ADPCM de 4 bits): son
+        // WAV válidos que no se admiten.
+        hound::Error::FormatError(
+            detail @ ("bits per sample is not 32"
+            | "bits per sample is not 8 or 16"
+            | "bits per sample is not a multiple of 8"),
+        ) => unsupported(detail.into()),
+        other => map_hound(other),
+    }
+}
+
+/// Traduce los errores de `hound` a motivos del usuario. `hound` informa del fin de archivo
+/// prematuro como un error de E/S genérico: cualquier error de E/S al leer un archivo ya abierto
+/// es un archivo truncado.
 fn map_hound(error: hound::Error) -> SampleErrorKind {
     match error {
-        hound::Error::IoError(e) if e.kind() == ErrorKind::UnexpectedEof => {
+        hound::Error::IoError(e)
+            if matches!(e.kind(), ErrorKind::UnexpectedEof | ErrorKind::Other) =>
+        {
             SampleErrorKind::Truncated
         }
         hound::Error::IoError(e) => SampleErrorKind::Io {

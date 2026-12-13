@@ -109,15 +109,15 @@ pasa entero y la app sigue sonando tras cada rechazo (Historia 2, SC-1402).
 
 ### Tests
 
-- [ ] T029 [P] [US2] Test `crates/sinte-preset/tests/wav_corpus.rs` con los archivos de `crates/sinte-preset/tests/fixtures/wav/` (versionados, < 4 KiB cada uno) y los de límite generados en `tempdir`: cada fila de la tabla del corpus da exactamente el resultado indicado (`Empty`, `TooLong`, `TooLarge`, `Truncated`, `Unsupported`, `NotWav`, `NonFinite`, `NotAFile`).
-- [ ] T030 [P] [US2] Test de reserva acotada en `crates/sinte-preset/tests/wav_corpus.rs`: con el contador de reservas de las pruebas, una cabecera que declara 2 GiB de datos en un archivo de 1 KiB se rechaza sin reservar más de 64 KiB, y un archivo de 64 MiB + 1 byte se rechaza sin leer sus datos.
-- [ ] T031 [P] [US2] Proptest en `crates/sinte-preset/tests/wav_corpus.rs`: 0–4 KiB de bytes aleatorios, con y sin una cabecera RIFF/WAVE válida delante, dan siempre `Ok` o `Err` y nunca panic.
-- [ ] T032 [P] [US2] Test en `crates/sinte-preset/src/sampler/loader.rs`: con un sample cargado, `request` de un archivo inválido deja `status() = Failed { name, reason }`, `current()` y `active_sample_id` sin cambios, y una carga válida posterior vuelve a `Ready`.
+- [x] T029 [P] [US2] Test `crates/sinte-preset/tests/wav_corpus.rs` con los archivos de `crates/sinte-preset/tests/fixtures/wav/` (versionados, < 4 KiB cada uno) y los de límite generados en `tempdir`: cada fila de la tabla del corpus da exactamente el resultado indicado (`Empty`, `TooLong`, `TooLarge`, `Truncated`, `Unsupported`, `NotWav`, `NonFinite`, `NotAFile`).
+- [x] T030 [P] [US2] Test de reserva acotada en `crates/sinte-preset/tests/wav_corpus.rs`: con el contador de reservas de las pruebas, una cabecera que declara 2 GiB de datos en un archivo de 1 KiB se rechaza sin reservar más de 64 KiB, y un archivo de 64 MiB + 1 byte se rechaza sin leer sus datos. *(Hecho con un lector que cuenta bytes leídos: no hay contador de reservas sin `unsafe`; ver research R3.)*
+- [x] T031 [P] [US2] Proptest en `crates/sinte-preset/tests/wav_corpus.rs`: 0–4 KiB de bytes aleatorios, con y sin una cabecera RIFF/WAVE válida delante, dan siempre `Ok` o `Err` y nunca panic.
+- [x] T032 [P] [US2] Test en `crates/sinte-preset/src/sampler/loader.rs`: con un sample cargado, `request` de un archivo inválido deja `status() = Failed { name, reason }`, `current()` y `active_sample_id` sin cambios, y una carga válida posterior vuelve a `Ready`.
 
 ### Implementación
 
-- [ ] T033 [US2] Completar el endurecimiento de `read_wav` y `load_path` en `crates/sinte-preset/src/sampler/wav.rs` (research R3, pasos 1–5): límite de 64 MiB por el descriptor abierto, `Read` acotado con `take`, rechazo de formato/canales/frecuencia no admitidos antes de leer datos, duración declarada de «1 frame – 60 s», datos declarados que no caben en el archivo ⇒ `Truncated` antes de reservar, y rechazo de valores no finitos (T029–T031 en verde).
-- [ ] T034 [US2] Mostrar `Failed` y `Missing` en el panel SAMPLE (`crates/sinte-gui/src/sampler/panels/sample.rs`) con el mensaje de `SampleError`, sin ventanas modales, y quitarlo al cargar un sample válido (FR-1453) (T032 en verde).
+- [x] T033 [US2] Completar el endurecimiento de `read_wav` y `load_path` en `crates/sinte-preset/src/sampler/wav.rs` (research R3, pasos 1–5): límite de 64 MiB por el descriptor abierto, `Read` acotado con `take`, rechazo de formato/canales/frecuencia no admitidos antes de leer datos, duración declarada de «1 frame – 60 s», datos declarados que no caben en el archivo ⇒ `Truncated` antes de reservar, y rechazo de valores no finitos (T029–T031 en verde).
+- [x] T034 [US2] Mostrar `Failed` y `Missing` en el panel SAMPLE (`crates/sinte-gui/src/sampler/panels/sample.rs`) con el mensaje de `SampleError`, sin ventanas modales, y quitarlo al cargar un sample válido (FR-1453) (T032 en verde).
 
 **Checkpoint**: Historias 1 y 2 funcionan.
 

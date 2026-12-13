@@ -38,14 +38,22 @@ Cada decisión: **Decisión** · **Por qué** · **Alternativas descartadas**.
   2. leer la cabecera con `hound::WavReader` sobre un `Read` acotado (`take`) a ese tamaño;
   3. comprobar formato (PCM entero de 16, 24 o 32 bits, o coma flotante de 32 bits), canales (1 o 2) y
      frecuencia (8–192 kHz);
-  4. comprobar `duration()` declarada: 0 frames o más de 60 s ⇒ rechazo; que los datos declarados
-     quepan en el archivo real ⇒ si no, rechazo antes de reservar;
+  4. comprobar `duration()` declarada: 0 frames ⇒ `Empty`; que los datos declarados quepan en lo
+     que queda del archivo tras la cabecera ⇒ si no, `Truncated` antes de reservar; más de 60 s ⇒
+     `TooLong` (una cabecera que miente sobre su tamaño es un archivo truncado, no uno largo);
   5. reservar `frames × canales` (ya acotado) y leer muestra a muestra, convirtiendo a `f32`; un error
      de lectura o un valor no finito ⇒ rechazo.
 - **Por qué**: `hound` lleva años en el árbol de dependencias, tiene licencia Apache-2.0 y no usa
   `unsafe` en la lectura. Los pasos 1–4 impiden que una cabecera falsa provoque una reserva grande
   (FR-1412, FR-1413). Toda la validación es una función pura sobre un `Read`, así que se prueba con un
   corpus de archivos y con proptest de bytes aleatorios (sin panics).
+- **Ajustes de la implementación (fase 4)**: `hound` informa del fin de archivo como un error de
+  E/S genérico, así que un error de E/S sobre un archivo abierto es `Truncated`, y un archivo de
+  menos de 12 bytes es `NotWav`. Algunos WAV válidos que no se admiten (ADPCM de 4 bits, float de
+  64 bits) fallan en `hound` con un error de formato genérico: el lector guarda los primeros
+  64 bytes de la cabecera y, si el código de formato no es PCM, float o `EXTENSIBLE`, responde
+  `Unsupported`. La reserva acotada se prueba contando bytes leídos, no reservas: un contador de
+  reservas necesita un `GlobalAlloc` con `unsafe`, que el Principio III prohíbe.
 - **Alternativas**:
   - `symphonia`: decodifica muchos formatos que la spec excluye; es mucho más grande.
   - Un lector WAV propio: menos dependencias, pero más superficie de ataque escrita a mano y sin el

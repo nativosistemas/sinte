@@ -53,7 +53,8 @@ impl SampleLoader {
 ## Corpus de pruebas (`crates/sinte-preset/tests/fixtures/wav/`)
 
 Generados por la propia prueba o versionados (todos < 4 KiB, salvo los de límite, que se generan en
-`tempdir`):
+`tempdir`). Versionados: `text.wav`, `json.wav`, `png.wav`, `empty.wav`, `adpcm.wav`,
+`float64.wav` y `declares-2gib.wav`:
 
 | Caso | Resultado |
 |------|-----------|

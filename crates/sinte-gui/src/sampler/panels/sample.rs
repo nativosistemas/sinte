@@ -157,6 +157,18 @@ mod tests {
     #[test]
     fn errors_come_from_the_status() {
         assert_eq!(status_error(&SampleStatus::Empty), None);
+        assert_eq!(status_error(&SampleStatus::Loading), None);
+        let failed = SampleStatus::Failed {
+            name: "a.wav".into(),
+            reason: "a.wav no es un archivo WAV.".into(),
+        };
+        assert_eq!(
+            status_error(&failed).unwrap(),
+            "a.wav no es un archivo WAV."
+        );
+        // Una carga válida posterior quita el mensaje.
+        let ready = SampleStatus::Ready(info(1.0, Channels::Mono, 48_000));
+        assert_eq!(status_error(&ready), None);
         let missing = SampleStatus::Missing {
             name: "a.wav".into(),
         };

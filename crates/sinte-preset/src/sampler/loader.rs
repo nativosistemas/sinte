@@ -522,6 +522,34 @@ mod tests {
     }
 
     #[test]
+    fn an_invalid_request_keeps_the_sample_and_a_valid_one_recovers() {
+        let dir = tempfile::tempdir().unwrap();
+        let good = dir.path().join("good.wav");
+        wav(&good, 100);
+        let bad = dir.path().join("roto.wav");
+        fs::write(&bad, b"RIFF").unwrap();
+        let (mut s, link, shared) = engine();
+        let loader = SampleLoader::new(link);
+        let info = loader.load_now(&path_ref(&good), LoadOrigin::Cli).unwrap();
+        render(&mut s);
+        let kept = loader.current().unwrap();
+        loader.request(path_ref(&bad));
+        assert!(wait_for(|| matches!(
+            loader.status(),
+            SampleStatus::Failed { ref name, ref reason }
+                if name == "roto.wav" && reason.contains("roto.wav")
+        )));
+        render(&mut s);
+        assert!(Arc::ptr_eq(&loader.current().unwrap(), &kept));
+        assert_eq!(shared.active_sample_id(), info.id);
+        loader.request(path_ref(&good));
+        assert!(wait_for(|| matches!(
+            loader.status(),
+            SampleStatus::Ready(ref ready) if ready.id > info.id
+        )));
+    }
+
+    #[test]
     fn retired_samples_are_released_by_the_loader() {
         let dir = tempfile::tempdir().unwrap();
         let (a, b) = (dir.path().join("a.wav"), dir.path().join("b.wav"));
