@@ -363,7 +363,7 @@ fn float_in(text: &str, min: f32, max: f32, exclusive_min: bool) -> Result<f32, 
     }
 }
 
-fn seconds(text: &str) -> Result<f32, String> {
+pub(crate) fn seconds(text: &str) -> Result<f32, String> {
     float_in(text, 0.0, 60.0, true)
 }
 fn fine(text: &str) -> Result<f32, String> {
@@ -382,7 +382,7 @@ fn unit(text: &str) -> Result<f32, String> {
 fn cutoff(text: &str) -> Result<f32, String> {
     float_in(text, 20.0, 20_000.0, false)
 }
-fn tail(text: &str) -> Result<f32, String> {
+pub(crate) fn tail(text: &str) -> Result<f32, String> {
     float_in(text, 0.0, 30.0, false)
 }
 fn delay_time(text: &str) -> Result<f32, String> {
@@ -401,7 +401,7 @@ fn bipolar(text: &str) -> Result<f32, String> {
     float_in(text, -1.0, 1.0, false)
 }
 
-fn sample_rate(text: &str) -> Result<u32, String> {
+pub(crate) fn sample_rate(text: &str) -> Result<u32, String> {
     let hz: u32 = text
         .trim()
         .parse()

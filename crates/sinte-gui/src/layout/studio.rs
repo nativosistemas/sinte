@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! HEADER (marca · ◀ proyecto ▶ OPEN NEW SAVE EXPORT · estado) ─────────────────────────
-//! TRANSPORT (⏮ PLAY REC METRO · posición · TEMPO · + SINTE + DRUMS − TRACK · UNDO REDO DUP DEL)
+//! TRANSPORT (⏮ PLAY REC METRO · posición · TEMPO · + SINTE + DRUMS + SAMPLER − TRACK · UNDO REDO DUP DEL)
 //! ARRANGE: una fila por ranura (nombre, M, S, EDIT) │ regla + carriles con clips (16 compases)
 //! MIXER: una tira por ranura (VOLUME, PAN, medidor) + MASTER
 //! ```
@@ -99,21 +99,23 @@ pub const POSITION: DesignRect = transport_rect(260.0, 120.0);
 pub const TEMPO_CELL: DesignRect =
     DesignRect::new(TRANSPORT.x + 392.0, TRANSPORT.y + TITLE_H, 80.0, KNOB_ROW_H);
 /// + SINTE.
-pub const ADD_SINTE: DesignRect = transport_rect(492.0, 80.0);
+pub const ADD_SINTE: DesignRect = transport_rect(488.0, 72.0);
 /// + DRUMS.
-pub const ADD_DRUMS: DesignRect = transport_rect(578.0, 80.0);
+pub const ADD_DRUMS: DesignRect = transport_rect(566.0, 72.0);
+/// + SAMPLER (spec 014).
+pub const ADD_SAMPLER: DesignRect = transport_rect(644.0, 86.0);
 /// − TRACK (borrar la pista seleccionada, con confirmación).
-pub const REMOVE_TRACK: DesignRect = transport_rect(664.0, 84.0);
+pub const REMOVE_TRACK: DesignRect = transport_rect(736.0, 80.0);
 /// UNDO.
-pub const UNDO: DesignRect = transport_rect(770.0, 60.0);
+pub const UNDO: DesignRect = transport_rect(826.0, 54.0);
 /// REDO.
-pub const REDO: DesignRect = transport_rect(836.0, 60.0);
+pub const REDO: DesignRect = transport_rect(886.0, 54.0);
 /// DUP.
-pub const DUPLICATE: DesignRect = transport_rect(902.0, 56.0);
+pub const DUPLICATE: DesignRect = transport_rect(946.0, 50.0);
 /// DEL.
-pub const DELETE: DesignRect = transport_rect(964.0, 56.0);
+pub const DELETE: DesignRect = transport_rect(1_002.0, 50.0);
 /// CLR AUTO: borra la automatización de la pista seleccionada (spec 011).
-pub const CLEAR_AUTOMATION: DesignRect = transport_rect(1_030.0, 84.0);
+pub const CLEAR_AUTOMATION: DesignRect = transport_rect(1_058.0, 80.0);
 /// ARRANGE (volver de la vista EDIT).
 pub const ARRANGE_VIEW: DesignRect = transport_rect(INNER_W - 12.0 - 96.0, 96.0);
 

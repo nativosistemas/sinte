@@ -32,7 +32,16 @@ pub fn format_value<Id: ParamTable>(spec: &ParamSpecOf<Id>, value: f32) -> Strin
         Unit::Milliseconds => format_ms(value),
         Unit::Hertz => format_hz(value),
         Unit::Bpm => format!("{value:.1} BPM"),
+        Unit::Note => format_note(value),
     }
+}
+
+/// Nombre de la nota más cercana a `value` («C4»), o el número si no es una nota.
+fn format_note(value: f32) -> String {
+    (0..=sinte_core::Note::MAX)
+        .find(|n| (f32::from(*n) - value).abs() < 0.5)
+        .and_then(sinte_core::Note::new)
+        .map_or_else(|| format!("{value:.0}"), sinte_core::Note::name)
 }
 
 fn format_signed(value: f32, decimals: usize, unit: &str) -> String {
@@ -115,6 +124,15 @@ mod tests {
         assert_eq!(f(ParamId::Coarse, 0.0), "0 st");
         assert_eq!(f(ParamId::Fine, 25.4), "+25 ct");
         assert_eq!(f(ParamId::Detune, -0.2), "0 ct");
+    }
+
+    #[test]
+    fn notes_show_their_name() {
+        use sinte_core::sampler::SamplerParamId;
+        let root = SamplerParamId::Root.spec();
+        assert_eq!(format_value(root, 60.0), "C4");
+        assert_eq!(format_value(root, 61.2), "C#4");
+        assert_eq!(format_value(root, 0.0), "C-1");
     }
 
     #[test]

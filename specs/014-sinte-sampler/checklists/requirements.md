@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,6 @@
 
 ## Notes
 
-- Queda una pregunta abierta (Q1: cómo guardan el sample el estado del plugin y los proyectos del Studio).
-  Aparece en la Historia 7 y en FR-1462. Hay que resolverla antes de `/speckit-plan`.
+- Q1 resuelta el 2026-12-13: el estado guarda solo la ruta del sample (ver «Clarifications»).
 - Los nombres `sinte-sampler`, CLAP/VST3 y WAV son nombres de producto y formatos que el usuario pidió, no
   decisiones de implementación. Los tipos, crates, hilos y colas se dejan al plan.

@@ -9,6 +9,7 @@ use sinte_core::drums::sequencer::frames_until_ceil;
 use sinte_core::studio::time::frames_per_beat;
 use sinte_core::studio::{StudioEngine, StudioShared, compile, song_channel};
 use sinte_core::{EngineMetrics, Instrument, ParamSource, SampleRate, StereoFrame};
+use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader};
 use sinte_preset::studio::Project;
 use sinte_preset::studio::library::load_path;
 use std::io::BufWriter;
@@ -103,6 +104,20 @@ impl StudioRenderRequest {
         )
     }
 
+    /// Carga con `load_now` el sample de cada pista SAMPLER y se lo da a su ranura. Un sample
+    /// que falla deja la pista en silencio con el aviso `sample_missing`/`sample_rejected` (el
+    /// render sigue: FR-1463).
+    fn load_samples(&self, engine: &mut StudioEngine) {
+        for (track, sample) in self.project.sample_refs() {
+            let loader = SampleLoader::detached();
+            if loader.load_now(sample, LoadOrigin::Project).is_err() {
+                tracing::warn!(event = "studio_sample_silenced", track = track.number());
+            }
+            let (buffer, id) = loader.current_sample();
+            engine.set_sample_immediate(track, buffer, id);
+        }
+    }
+
     /// Renderiza la canción y entrega los frames en bloques a `sink`. Devuelve los frames.
     ///
     /// # Errors
@@ -125,6 +140,7 @@ impl StudioRenderRequest {
         );
         engine.set_metronome_enabled(false);
         engine.set_params_immediate(&shared.snapshot());
+        self.load_samples(&mut engine);
         shared.request_play(true);
         let total = self.song_frames.saturating_add(self.tail_frames);
         let mut block = [StereoFrame::SILENCE; RENDER_BLOCK_FRAMES];

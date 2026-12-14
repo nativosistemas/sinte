@@ -17,6 +17,7 @@ standalone = ["dep:eframe"]
 sinte-core.workspace = true
 sinte-preset.workspace = true
 egui.workspace = true
+rfd.workspace = true
 eframe = { workspace = true, optional = true }
 tracing.workspace = true
 

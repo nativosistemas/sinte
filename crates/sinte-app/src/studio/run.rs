@@ -7,9 +7,11 @@ use crate::run::{live_seed, try_audio_with, try_midi};
 use anyhow::anyhow;
 use sinte_audio::{spawn_monitor, start_output_with};
 use sinte_core::constants::EVENT_QUEUE_CAPACITY;
-use sinte_core::studio::{StudioEngine, StudioShared, recorder_channel, song_channel};
-use sinte_core::{EngineMetrics, event_queue};
+use sinte_core::constants::STUDIO_MAX_TRACKS;
+use sinte_core::studio::{StudioEngine, StudioShared, TrackIndex, recorder_channel, song_channel};
+use sinte_core::{EngineMetrics, SampleRate, event_queue};
 use sinte_gui::studio::{Exporter, StudioContext};
+use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader};
 use sinte_preset::studio::Project;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,6 +33,37 @@ pub fn exporter() -> Exporter {
     })
 }
 
+/// Motor del estudio conectado a los cargadores de sus pistas SAMPLER: cada ranura arranca con
+/// el sample que ya tiene su cargador (sin swap: no hay que releer nada al cambiar de
+/// frecuencia) y su cola queda en manos de ese cargador.
+pub fn engine_with_samplers(
+    mut engine: StudioEngine,
+    samplers: &[Arc<SampleLoader>],
+) -> StudioEngine {
+    for (track, loader) in TrackIndex::all().zip(samplers) {
+        let (buffer, id) = loader.current_sample();
+        engine.set_sample_immediate(track, buffer, id);
+        if let Some(link) = engine.take_sample_link(track) {
+            loader.attach_synced(link, id);
+        }
+    }
+    engine
+}
+
+/// Un cargador de samples por pista, con los samples del proyecto ya cargados
+/// (antes de arrancar el audio).
+fn project_samplers(project: Option<&Project>) -> Vec<Arc<SampleLoader>> {
+    let samplers: Vec<Arc<SampleLoader>> = (0..STUDIO_MAX_TRACKS)
+        .map(|_| Arc::new(SampleLoader::detached()))
+        .collect();
+    for (track, sample) in project.into_iter().flat_map(Project::sample_refs) {
+        if let Some(loader) = samplers.get(track.get()) {
+            let _ = loader.load_now(sample, LoadOrigin::Project);
+        }
+    }
+    samplers
+}
+
 /// Ejecuta el modo en vivo.
 ///
 /// # Errors
@@ -48,17 +81,26 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
     let (midi_tx, midi_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
     let (songs, song_rx) = song_channel();
     let (record_tx, record_rx) = recorder_channel(Arc::clone(&metrics));
+    let samplers = project_samplers(project.as_ref());
 
     let midi = try_midi(&args.play, midi_tx);
     let audio = {
         let shared = Arc::clone(&shared);
         let metrics = Arc::clone(&metrics);
         let seed = live_seed();
+        let samplers = samplers.clone();
         try_audio_with(move || {
             let params = Arc::clone(&shared);
-            start_output_with(params, vec![gui_rx, midi_rx], metrics, move |sample_rate| {
-                StudioEngine::new(sample_rate, seed, shared, song_rx, Some(record_tx))
-            })
+            start_output_with(
+                params,
+                vec![gui_rx, midi_rx],
+                metrics,
+                move |sample_rate: SampleRate| {
+                    let engine =
+                        StudioEngine::new(sample_rate, seed, shared, song_rx, Some(record_tx));
+                    engine_with_samplers(engine, &samplers)
+                },
+            )
         })
     };
     let _monitor = spawn_monitor(
@@ -77,6 +119,7 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
         presets_dir,
         exporter: Some(exporter()),
         project,
+        samplers,
     };
     sinte_gui::studio::run(context).map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))?;
     drop(audio);

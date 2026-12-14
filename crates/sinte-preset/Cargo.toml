@@ -9,11 +9,20 @@ publish.workspace = true
 
 [dependencies]
 sinte-core.workspace = true
+hound.workspace = true
+rtrb.workspace = true
+tracing.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 tempfile.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "sample_load"
+harness = false
 
 [lints]
 workspace = true

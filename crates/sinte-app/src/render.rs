@@ -61,6 +61,12 @@ pub enum RenderError {
     /// La canción supera la duración máxima de exportación (spec 010).
     #[error("la canción dura {0:.1} s; el máximo es {max} s", max = crate::studio::render::MAX_SONG_SECONDS)]
     SongTooLong(f64),
+    /// El sample no se pudo cargar (spec 014): el mensaje es el de `SampleError`.
+    #[error(transparent)]
+    Sample(#[from] sinte_core::sampler::SampleError),
+    /// No hay sample que renderizar (spec 014).
+    #[error("el preset «{0}» no tiene sample; usa --sample")]
+    NoSample(String),
     /// Error de E/S o de codificación WAV.
     #[error("no se pudo escribir el WAV: {0}")]
     Io(String),
@@ -69,7 +75,7 @@ pub enum RenderError {
 impl RenderError {
     /// `true` si es un error de uso (código de salida 2).
     pub const fn is_usage(&self) -> bool {
-        !matches!(self, Self::Io(_))
+        !matches!(self, Self::Io(_) | Self::Sample(_))
     }
 }
 

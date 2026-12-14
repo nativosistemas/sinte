@@ -11,6 +11,7 @@ pub mod paint;
 pub mod segmented;
 pub mod step;
 pub mod timeline;
+pub mod wave;
 pub mod wave_icon;
 
 use egui::{CursorIcon, Id, Response, Ui};

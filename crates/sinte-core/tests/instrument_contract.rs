@@ -158,3 +158,35 @@ fn studio_engine_meets_the_instrument_contract() {
     let events = [NoteEvent::note_on(Note::new(62).unwrap(), 80)];
     check_contract(studio, &params, &events);
 }
+
+#[test]
+fn sampler_meets_the_instrument_contract() {
+    use sinte_core::sampler::{Channels, SampleBuffer, Sampler, SamplerParamId, SamplerShared};
+    // Ruido blanco determinista (LCG) de 1 s.
+    let mut state: u32 = 0x1234_5678;
+    let noise: Vec<f32> = (0..48_000)
+        .map(|_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            f32::from(u16::try_from(state >> 16).unwrap()) / 32_768.0 - 1.0
+        })
+        .collect();
+    let buffer = Arc::new(SampleBuffer::new(Channels::Mono, 44_100, noise.into()).unwrap());
+    let shared = Arc::new(SamplerShared::new(Arc::new(EngineMetrics::new())));
+    shared.params.set(SamplerParamId::Cutoff, 3_000.0).unwrap();
+    shared.params.set(SamplerParamId::DelayMix, 0.3).unwrap();
+    let params = shared.snapshot();
+    let events = [
+        NoteEvent::note_on(Note::new(60).unwrap(), 110),
+        NoteEvent::note_on(Note::new(67).unwrap(), 70),
+    ];
+    check_contract(
+        || {
+            let (mut s, _link) = Sampler::new(sample_rate(), Arc::clone(&shared));
+            s.set_params_immediate(&params);
+            s.set_sample_immediate(Some(Arc::clone(&buffer)), 1);
+            s
+        },
+        &params,
+        &events,
+    );
+}

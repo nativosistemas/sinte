@@ -2,6 +2,8 @@
 //!
 //! Un ciclo completo corresponde a 2³²; el desborde de `wrapping_add` implementa la vuelta de ciclo.
 
+use crate::constants::{MAX_PLAYBACK_RATIO, MIN_PLAYBACK_RATIO};
+
 /// 2³² como `f64`.
 const PHASE_SCALE: f64 = 4_294_967_296.0;
 /// 2⁻²⁴: convierte los 24 bits altos de la fase a `[0, 1)`.
@@ -83,9 +85,181 @@ pub fn increment_to_unit(increment: u32) -> f32 {
     dt
 }
 
+/// Posición en un sample, Q32.32: el frame entero en los 32 bits altos y la fracción en los
+/// bajos (spec 014, research R5). No da la vuelta: al llegar al final satura.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SamplePos(pub u64);
+
+impl SamplePos {
+    /// Posición al principio del frame `frame`.
+    pub const fn from_frame(frame: u32) -> Self {
+        // u32 → u64 no pierde nada (`u64::from` no es `const`).
+        #[allow(clippy::cast_lossless)]
+        let frame = frame as u64;
+        Self(frame << 32)
+    }
+
+    /// Avanza `increment` unidades Q32.32; satura en `u64::MAX`.
+    #[must_use]
+    pub const fn advanced(self, increment: u64) -> Self {
+        Self(self.0.saturating_add(increment))
+    }
+
+    /// Retrocede `frames` frames enteros (conserva la fracción); satura en 0.
+    #[must_use]
+    pub const fn retreated(self, frames: u32) -> Self {
+        Self(self.0.saturating_sub(Self::from_frame(frames).0))
+    }
+
+    /// La misma fracción en el frame `frame`.
+    #[must_use]
+    pub const fn at_frame(self, frame: u32) -> Self {
+        Self(Self::from_frame(frame).0 | (self.0 & 0xFFFF_FFFF))
+    }
+
+    /// Avance dentro del tramo `[from, from + len)`, en `[0, 1]` (0 antes, 1 después). Con
+    /// `len = 0` vale 1.
+    pub fn progress(self, from: u32, len: u32) -> f32 {
+        if len == 0 {
+            return 1.0;
+        }
+        let done = self.0.saturating_sub(Self::from_frame(from).0);
+        // Cociente en `f64`: `done` y `len · 2³²` caben con la precisión necesaria (< 2⁵³ en
+        // todo sample admitido), y el resultado está en `[0, 1]`.
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let t = (done as f64 / (f64::from(len) * PHASE_SCALE)).min(1.0) as f32;
+        t
+    }
+
+    /// Frame entero de la posición.
+    pub fn frame(self) -> usize {
+        usize::try_from(self.0 >> 32).unwrap_or(usize::MAX)
+    }
+
+    /// Fracción entre este frame y el siguiente, en `[0, 1)`. Usa los 24 bits altos de la
+    /// parte fraccionaria (exactos en la mantisa de `f32`).
+    pub fn fraction(self) -> f32 {
+        let high = (self.0 >> 8) & 0x00FF_FFFF;
+        // Conversión exacta: el valor cabe en 24 bits.
+        #[allow(clippy::cast_precision_loss)]
+        let high = high as f32;
+        high * UNIT_SCALE_24
+    }
+}
+
+/// Incremento Q32.32 por muestra para una relación de velocidad de reproducción. La relación se
+/// satura a `[MIN_PLAYBACK_RATIO, MAX_PLAYBACK_RATIO]`; un valor no finito da 0.
+pub fn sample_increment(ratio: f64) -> u64 {
+    if !ratio.is_finite() {
+        return 0;
+    }
+    let ratio = ratio.clamp(MIN_PLAYBACK_RATIO, MAX_PLAYBACK_RATIO);
+    // ratio ∈ [2⁻¹⁰, 2⁶] ⇒ resultado ∈ [2²², 2³⁸], dentro de `u64`.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let inc = (ratio * PHASE_SCALE).round() as u64;
+    inc
+}
+
+/// Fracción `0..=1` que ocupa el frame `frame` en un sample de `frames` frames (inversa de
+/// [`fraction_to_frame`]; para dibujar las marcas). Con `frames = 0` vale 0.
+pub fn frame_to_fraction(frame: u32, frames: u32) -> f32 {
+    if frames == 0 {
+        return 0.0;
+    }
+    // Cociente en `[0, 1]` (frame ≤ frames en todo uso); `f32` basta para dibujar.
+    #[allow(clippy::cast_possible_truncation)]
+    let fraction = (f64::from(frame.min(frames)) / f64::from(frames)) as f32;
+    fraction
+}
+
+/// Frame que corresponde a una fracción `0..=1` de un sample de `frames` frames:
+/// `round(fraction × frames)`, con la fracción saturada a `[0, 1]`. No finito ⇒ 0.
+pub fn fraction_to_frame(fraction: f32, frames: u32) -> u32 {
+    if !fraction.is_finite() {
+        return 0;
+    }
+    let value = (f64::from(fraction.clamp(0.0, 1.0)) * f64::from(frames)).round();
+    // value ∈ [0, frames] ⇒ cabe en `u32`.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let value = value as u32;
+    value
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sample_increment_unit_and_double_speed() {
+        assert_eq!(sample_increment(1.0), 1 << 32);
+        assert_eq!(sample_increment(2.0), 2 << 32);
+        assert_eq!(sample_increment(0.5), 1 << 31);
+    }
+
+    #[test]
+    fn sample_increment_saturates_and_rejects_non_finite() {
+        assert_eq!(sample_increment(MIN_PLAYBACK_RATIO / 4.0), 1 << 22);
+        assert_eq!(sample_increment(-3.0), 1 << 22);
+        assert_eq!(sample_increment(MAX_PLAYBACK_RATIO * 2.0), 1 << 38);
+        assert_eq!(sample_increment(f64::NAN), 0);
+        assert_eq!(sample_increment(f64::INFINITY), 0);
+        assert_eq!(sample_increment(f64::NEG_INFINITY), 0);
+    }
+
+    #[test]
+    fn sample_pos_advanced_saturates() {
+        let pos = SamplePos(u64::MAX - 1).advanced(10);
+        assert_eq!(pos, SamplePos(u64::MAX));
+        assert_eq!(SamplePos::default().advanced(5), SamplePos(5));
+    }
+
+    #[test]
+    fn sample_pos_frame_and_fraction_round_trip() {
+        for frame in [0_u32, 1, 63, 48_000, u32::MAX] {
+            for quarter in 0..4_u64 {
+                let pos = SamplePos::from_frame(frame).advanced(quarter << 30);
+                assert_eq!(pos.frame(), usize::try_from(frame).unwrap_or(usize::MAX));
+                #[allow(clippy::cast_precision_loss)]
+                let expected = quarter as f32 / 4.0;
+                assert!(
+                    (pos.fraction() - expected).abs() < 1e-6,
+                    "{frame} {quarter}"
+                );
+            }
+        }
+        let pos = SamplePos::from_frame(10).advanced(1 << 31);
+        assert_eq!(pos.retreated(4), SamplePos::from_frame(6).advanced(1 << 31));
+        assert_eq!(pos.retreated(40), SamplePos(0));
+        assert_eq!(pos.at_frame(3), SamplePos::from_frame(3).advanced(1 << 31));
+        assert!((pos.progress(10, 2) - 0.25).abs() < 1e-6);
+        assert!(pos.progress(20, 2).abs() < 1e-6);
+        assert!((pos.progress(0, 4) - 1.0).abs() < 1e-6);
+        assert!((pos.progress(10, 0) - 1.0).abs() < 1e-6);
+        assert!((frame_to_fraction(250, 1_000) - 0.25).abs() < 1e-6);
+        assert!((frame_to_fraction(2_000, 1_000) - 1.0).abs() < 1e-6);
+        assert!(frame_to_fraction(5, 0).abs() < 1e-6);
+        assert_eq!(
+            fraction_to_frame(frame_to_fraction(48_123, 96_000), 96_000),
+            48_123
+        );
+        let almost = SamplePos((7 << 32) | 0xFFFF_FFFF);
+        assert_eq!(almost.frame(), 7);
+        assert!(almost.fraction() < 1.0);
+        assert!(almost.fraction() > 0.99);
+    }
+
+    #[test]
+    fn fraction_to_frame_rounds_and_saturates() {
+        assert_eq!(fraction_to_frame(0.0, 1000), 0);
+        assert_eq!(fraction_to_frame(1.0, 1000), 1000);
+        assert_eq!(fraction_to_frame(0.5, 1001), 501);
+        assert_eq!(fraction_to_frame(0.25, 1000), 250);
+        assert_eq!(fraction_to_frame(-1.0, 1000), 0);
+        assert_eq!(fraction_to_frame(2.0, 1000), 1000);
+        assert_eq!(fraction_to_frame(f32::NAN, 1000), 0);
+        assert_eq!(fraction_to_frame(f32::INFINITY, 1000), 0);
+        assert_eq!(fraction_to_frame(1.0, u32::MAX), u32::MAX);
+    }
 
     #[test]
     fn wraps_around_at_full_cycle() {

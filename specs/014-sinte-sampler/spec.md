@@ -24,6 +24,14 @@ comportamiento de Sinte, Sinte Drums ni Sinte Studio salvo para añadir el tipo 
 Si el plan necesita una regla nueva de la constitución (por ejemplo, para la posición de reproducción
 del sample), la propone como enmienda.
 
+## Clarifications
+
+### Session 2026-12-13
+
+- Q: ¿El estado del plugin y los proyectos del Studio guardan solo la ruta del sample, una copia del audio o
+  ambas? → A: Solo la ruta. Si el archivo se mueve o se borra, el resto del sonido se restaura, el
+  instrumento queda en silencio y el panel indica qué sample falta (FR-1462, FR-1463).
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia 1 - Cargar un sample y tocarlo en el teclado (Prioridad: P1)
@@ -182,8 +190,8 @@ guarda el estado, crea una instancia nueva, restaura el estado y renderiza: el r
 **Escenarios de aceptación**:
 
 1. **Dado** el plugin con un sample cargado, **cuando** el DAW guarda y vuelve a abrir el proyecto,
-   **entonces** el instrumento suena igual que antes. [NEEDS CLARIFICATION: ¿el estado del proyecto guarda
-   solo la ruta del sample o una copia del audio? Ver Q1.]
+   **entonces** el instrumento suena igual que antes, siempre que el archivo del sample siga en la misma
+   ruta (el estado guarda la ruta, no el audio).
 2. **Dado** un proyecto cuyo sample ya no se puede recuperar, **cuando** se abre, **entonces** el resto del
    sonido se restaura, el instrumento queda en silencio y el panel muestra qué sample falta.
 3. **Dado** cualquier parámetro de sonido, **entonces** el DAW lo puede automatizar con su unidad.
@@ -224,7 +232,7 @@ clip, se guarda el proyecto, se reabre y se renderiza: suena igual.
 1. **Dado** un proyecto del Studio, **cuando** añado una pista SAMPLER, **entonces** se comporta como las otras
    pistas (selección, grabación, clips, MUTE, SOLO, LEVEL, PAN).
 2. **Dado** un proyecto con pistas SAMPLER, **cuando** lo guardo y lo reabro, **entonces** cada pista recupera su
-   sample y su sonido con la misma regla que el plugin (Q1).
+   sample (por su ruta) y su sonido, con la misma regla que el plugin.
 3. **Dado** `sinte-studio render` de ese proyecto, **entonces** el resultado es determinista.
 4. **Dado** un proyecto antiguo sin pistas SAMPLER, **entonces** se abre igual que antes.
 
@@ -331,8 +339,8 @@ clip, se guarda el proyecto, se reabre y se renderiza: suena igual.
   unidades de diseño.
 - **FR-1453**: Los errores de carga se muestran en el panel, en español, sin ventanas modales que bloqueen el
   audio, y desaparecen al cargar un sample válido.
-- **FR-1454**: En el plugin, el editor incrusta el mismo panel, incluida la carga por arrastrar y soltar
-  cuando el anfitrión lo permite y el botón LOAD siempre.
+- **FR-1454**: En el plugin, el editor incrusta el mismo panel con el botón LOAD. Arrastrar y soltar queda
+  fuera del plugin en esta spec: la librería del editor no entrega los archivos soltados (plan, research R8).
 
 **Presets, estado y plugin**
 
@@ -343,9 +351,10 @@ clip, se guarda el proyecto, se reabre y se renderiza: suena igual.
 - **FR-1461**: Presets de usuario en el mismo directorio de presets que Sinte, en una subcarpeta propia,
   con la misma barra PRESET (◀ ▶, desplegable, SAVE y `*` con cambios). Al menos 4 presets de fábrica, con
   samples que se distribuyen con la aplicación.
-- **FR-1462**: El estado del plugin y de una pista SAMPLER del Studio guarda todos los parámetros y el sample
-  según [NEEDS CLARIFICATION: Q1 — solo la ruta del archivo, una copia del audio dentro del estado, o ambas
-  con la copia como respaldo]. Un estado inválido se rechaza sin cambiar nada.
+- **FR-1462**: El estado del plugin y de una pista SAMPLER del Studio guarda todos los parámetros y la
+  **ruta** del sample, nunca una copia del audio; así cabe en el mismo límite de 64 KiB que el resto de
+  estados y presets. Al restaurar, el sample se vuelve a cargar desde esa ruta con la misma validación
+  que una carga manual (FR-1413). Un estado inválido se rechaza sin cambiar nada.
 - **FR-1463**: Si el sample de un preset, estado o proyecto no se encuentra o ya no es válido, se aplican
   los demás ajustes, el instrumento queda en silencio y el panel muestra qué sample falta.
 - **FR-1464**: En el plugin, todos los parámetros de sonido se exponen automatizables con su unidad e
@@ -375,7 +384,7 @@ clip, se guarda el proyecto, se reabre y se renderiza: suena igual.
 - **Voz**: una nota sonando; tiene su nota, velocidad, posición en el sample, envolventes y filtro.
 - **Instrumento (preset)**: referencia al sample + región + tono + envolvente + filtro + efectos + salida,
   con nombre.
-- **Estado del plugin / pista SAMPLER**: preset + sample según Q1.
+- **Estado del plugin / pista SAMPLER**: preset (parámetros + ruta del sample).
 
 ## Criterios de éxito *(obligatorio)*
 
@@ -415,7 +424,6 @@ clip, se guarda el proyecto, se reabre y se renderiza: suena igual.
   LFO de Sinte; si lo hace, lo declara.
 - Los samples de fábrica son propios del proyecto (generados con Sinte o Sinte Drums o grabados por el
   equipo), con la misma licencia que el código, para no depender de terceros.
-- La ruta del último sample se recuerda en la app suelta entre sesiones como parte del preset activo.
 - Los tests de tono, loop, seguridad de carga y proceso de audio se hacen con render offline y con un
   anfitrión de pruebas en proceso, como en las specs 001 y 008.
 - Lo que sigue siendo responsabilidad del plan (`plan.md`): crates, tipos (incluida la representación de la

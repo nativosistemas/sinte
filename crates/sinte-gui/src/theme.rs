@@ -92,6 +92,13 @@ pub const RADIUS_PANEL: f32 = 6.0;
 /// Radio de las esquinas de botones y gráficos.
 pub const RADIUS_CONTROL: f32 = 4.0;
 
+/// Fondo de la vista de forma de onda del sampler (spec 014).
+pub const WAVE_BG: Color32 = CONTROL;
+/// Opacidad (0–255) del tramo de loop sombreado en la vista de forma de onda.
+pub const WAVE_LOOP_ALPHA: u8 = 56;
+/// Grosor de las marcas de la vista de forma de onda (diseño).
+pub const WAVE_MARK_W: f32 = 1.5;
+
 /// Luminancia relativa WCAG de un color opaco.
 pub fn relative_luminance(color: Color32) -> f32 {
     let channel = |c: u8| {
@@ -182,6 +189,11 @@ mod tests {
                 );
             }
         }
+        // Marcas de la vista de forma de onda del sampler (spec 014).
+        for accent in ACCENTS {
+            assert!(contrast_ratio(accent, WAVE_BG) >= GRAPHIC_MIN, "{accent:?}");
+        }
+        assert!(contrast_ratio(TEXT_DIM, WAVE_BG) >= GRAPHIC_MIN);
         for state in [OK, WARN, ERROR] {
             assert!(contrast_ratio(state, PANEL_HEADER) >= GRAPHIC_MIN);
         }

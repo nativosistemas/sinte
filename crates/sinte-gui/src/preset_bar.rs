@@ -5,6 +5,7 @@
 
 use crate::layout::{DesignRect, HEADER_H, Layout};
 use crate::panels::Hit;
+use crate::sampler::SamplerSound;
 use crate::theme::{BORDER, ERROR, FONT_LABEL, FONT_VALUE, PANEL_HEADER, RADIUS_CONTROL, TEXT};
 use crate::widgets::button::{Button, Glyph};
 use egui::{
@@ -12,8 +13,10 @@ use egui::{
 };
 use sinte_core::ParamStore;
 use sinte_core::drums::DrumShared;
+use sinte_core::sampler::SamplerParamId;
 use sinte_preset::drums::{DrumKit, DrumKitFormat, drum_factory, drum_factory_names};
 use sinte_preset::library::MAX_NAME_CHARS;
+use sinte_preset::sampler::{SamplerFormat, SamplerPreset, sampler_factory, sampler_factory_names};
 use sinte_preset::{
     Preset, PresetError, PresetFormat, PresetLibrary, PresetLibraryOf, SinteFormat, factory,
     factory_names, validate_name,
@@ -120,6 +123,32 @@ impl PresetKind for DrumKitFormat {
 
     fn matches(preset: &DrumKit, target: &DrumShared) -> bool {
         preset.matches(target)
+    }
+}
+
+impl PresetKind for SamplerFormat {
+    type Target = SamplerSound;
+
+    fn factory_names() -> Vec<&'static str> {
+        sampler_factory_names().collect()
+    }
+
+    fn factory(name: &str) -> Option<SamplerPreset> {
+        sampler_factory(name)
+    }
+
+    fn capture(name: &str, target: &SamplerSound) -> SamplerPreset {
+        SamplerPreset::from_store(name, &target.shared.params, target.loader.source())
+    }
+
+    fn apply(preset: &SamplerPreset, target: &SamplerSound) {
+        // Parámetros ya; el sample en el hilo `sample-loader` (FR-1463 si falla).
+        target.loader.apply_preset(preset, &target.shared.params);
+    }
+
+    fn matches(preset: &SamplerPreset, target: &SamplerSound) -> bool {
+        preset.sample == target.loader.source()
+            && preset.matches(&SamplerParamId::ALL.map(|id| target.shared.params.get(id)))
     }
 }
 

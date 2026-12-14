@@ -213,6 +213,9 @@ fn split_number(text: &str) -> Option<(f32, String)> {
 fn parse_quantity(unit: Unit, text: &str) -> Option<f32> {
     match unit {
         Unit::Pan => return parse_pan(text),
+        Unit::Note if let Some(note) = sinte_core::Note::from_name(text) => {
+            return Some(f32::from(note.value()));
+        }
         Unit::Decibels if text.contains('∞') || text.to_ascii_lowercase().contains("inf") => {
             return Some(0.0);
         }
@@ -263,6 +266,14 @@ mod tests {
         assert_eq!(host_id(ParamId::ChorusMode), 38);
         assert_eq!(from_host_id(39), None);
         assert_eq!(from_host_id(u32::MAX), None);
+    }
+
+    #[test]
+    fn note_params_accept_names_and_numbers() {
+        assert_eq!(parse_quantity(Unit::Note, "C4"), Some(60.0));
+        assert_eq!(parse_quantity(Unit::Note, "a#3"), Some(58.0));
+        assert_eq!(parse_quantity(Unit::Note, "64"), Some(64.0));
+        assert_eq!(parse_quantity(Unit::Note, "H4"), None);
     }
 
     #[test]

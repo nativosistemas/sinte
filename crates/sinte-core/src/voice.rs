@@ -209,6 +209,24 @@ impl Voice {
     }
 }
 
+impl crate::voice_alloc::VoiceSlot for Voice {
+    fn is_idle(&self) -> bool {
+        Self::is_idle(self)
+    }
+
+    fn is_held(&self) -> bool {
+        Self::is_held(self)
+    }
+
+    fn note(&self) -> Option<Note> {
+        Self::note(self)
+    }
+
+    fn age(&self) -> u64 {
+        Self::age(self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

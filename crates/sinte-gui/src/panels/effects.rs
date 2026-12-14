@@ -22,8 +22,8 @@ pub const CHORUS_MODES: DesignRect = {
         CHORUS_MODE_H,
     )
 };
-/// Nombres de los modos, en orden de índice.
-const CHORUS_NAMES: [&str; 4] = ["OFF", "I", "II", "I+II"];
+/// Nombres de los modos, en orden de índice (también los usa el sampler).
+pub const CHORUS_NAMES: [&str; 4] = ["OFF", "I", "II", "I+II"];
 
 /// Ancho de la celda de cada perilla (diseño): las tres van centradas en el módulo.
 const CELL_W: f32 = 104.0;

@@ -18,6 +18,7 @@ use crate::pitch::pitch_ratio;
 use crate::shaper::soft_knee;
 use crate::smoother::Smoother;
 use crate::voice::{Voice, VoiceContext};
+use crate::voice_alloc;
 use crate::waveform::{Pulse, SawPulse, Shape};
 use std::f32::consts::FRAC_PI_4;
 
@@ -366,7 +367,7 @@ impl Engine {
     }
 
     fn poly_note_on(&mut self, note: Note) {
-        let index = self.voice_for(note);
+        let index = voice_alloc::pick(&self.voices, note).unwrap_or(0);
         let from_silence = self.voices.get(index).is_some_and(Voice::is_idle);
         let phase = from_silence.then(|| self.phase_start());
         let age = self.next_age();
@@ -381,25 +382,6 @@ impl Engine {
                 voice.release();
             }
         }
-    }
-
-    /// Voz para una nota nueva (FR-203): la que ya suena con esa nota, una libre, la
-    /// liberada más antigua o, en último caso, la más antigua.
-    fn voice_for(&self, note: Note) -> usize {
-        let voices = self.voices.iter().enumerate();
-        let oldest = |(_, v): &(usize, &Voice)| v.age();
-        voices
-            .clone()
-            .find(|(_, v)| !v.is_idle() && v.note() == Some(note))
-            .or_else(|| voices.clone().find(|(_, v)| v.is_idle()))
-            .or_else(|| {
-                voices
-                    .clone()
-                    .filter(|(_, v)| !v.is_held())
-                    .min_by_key(oldest)
-            })
-            .or_else(|| voices.clone().min_by_key(oldest))
-            .map_or(0, |(i, _)| i)
     }
 
     fn next_age(&mut self) -> u64 {

@@ -8,4 +8,5 @@ pub mod drums;
 pub mod logging;
 pub mod render;
 pub mod run;
+pub mod sampler;
 pub mod studio;

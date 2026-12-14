@@ -1,7 +1,7 @@
 # Gates locales equivalentes a CI. `make ci` debe pasar antes de abrir un PR.
 CARGO ?= cargo
 
-.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke studio-run studio-smoke windows package
+.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke windows package
 
 fmt:
 	$(CARGO) fmt --all
@@ -48,6 +48,16 @@ drums-render:
 
 drums-smoke:
 	$(CARGO) run -p sinte-app --bin sinte-drums -- play --no-midi --screenshot drums-smoke.ppm
+
+# Sampler (spec 014).
+sampler-run:
+	$(CARGO) run --release -p sinte-app --bin sinte-sampler
+
+sampler-render:
+	$(CARGO) run --release -p sinte-app --bin sinte-sampler -- render --preset "Pluck" --note 60 --force sampler-pluck.wav
+
+sampler-smoke:
+	$(CARGO) run -p sinte-app --bin sinte-sampler -- play --no-midi --screenshot sampler-smoke.ppm
 
 # Estudio (spec 010).
 studio-run:

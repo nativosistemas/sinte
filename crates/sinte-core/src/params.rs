@@ -475,6 +475,8 @@ pub enum Unit {
     Hertz,
     /// Tempo en pulsos por minuto (spec 009).
     Bpm,
+    /// Nota MIDI, mostrada con su nombre (C4 = 60; spec 014).
+    Note,
 }
 
 /// Curva del control: cómo se reparte el rango sobre el recorrido normalizado `0..1`.
@@ -1145,7 +1147,7 @@ fn effects_from(get: &impl Fn(ParamId) -> f32) -> EffectsParams {
 }
 
 /// Convierte un valor ya saneado y redondeado (0..=5) a índice.
-fn to_small_index(value: f32) -> u8 {
+pub(crate) fn to_small_index(value: f32) -> u8 {
     // Saneado previamente a un entero pequeño no negativo.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let index = value.round().clamp(0.0, f32::from(u8::MAX)) as u8;
@@ -1153,7 +1155,7 @@ fn to_small_index(value: f32) -> u8 {
 }
 
 /// Convierte un valor ya saneado (−24..=24) a semitonos enteros.
-fn to_semitones(value: f32) -> i8 {
+pub(crate) fn to_semitones(value: f32) -> i8 {
     #[allow(clippy::cast_possible_truncation)]
     let semis = value.round().clamp(f32::from(i8::MIN), f32::from(i8::MAX)) as i8;
     semis

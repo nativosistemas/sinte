@@ -7,6 +7,7 @@ use crate::constants::STUDIO_MAX_TRACKS;
 use crate::drums::DrumShared;
 use crate::metrics::EngineMetrics;
 use crate::param_store::{ParamSource, ParamStore, ParamStoreOf};
+use crate::sampler::SamplerShared;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 
@@ -21,16 +22,19 @@ pub enum TrackKind {
     Sinte,
     /// Motor de Sinte Drums.
     Drums,
+    /// Motor de Sinte Sampler (spec 014).
+    Sampler,
 }
 
 impl TrackKind {
-    /// Los dos tipos.
-    pub const ALL: [Self; 2] = [Self::Sinte, Self::Drums];
+    /// Los tres tipos.
+    pub const ALL: [Self; 3] = [Self::Sinte, Self::Drums, Self::Sampler];
 
     const fn code(self) -> u8 {
         match self {
             Self::Sinte => 1,
             Self::Drums => 2,
+            Self::Sampler => 3,
         }
     }
 
@@ -38,6 +42,7 @@ impl TrackKind {
         match code {
             1 => Some(Self::Sinte),
             2 => Some(Self::Drums),
+            3 => Some(Self::Sampler),
             _ => None,
         }
     }
@@ -47,6 +52,7 @@ impl TrackKind {
         match self {
             Self::Sinte => "SINTE",
             Self::Drums => "DRUMS",
+            Self::Sampler => "SAMPLER",
         }
     }
 
@@ -55,6 +61,7 @@ impl TrackKind {
         match self {
             Self::Sinte => "sinte",
             Self::Drums => "drums",
+            Self::Sampler => "sampler",
         }
     }
 
@@ -72,6 +79,8 @@ pub struct TrackSlotShared {
     pub synth: Arc<ParamStore>,
     /// Estado de la caja de esta ranura (parámetros, patrones, posición).
     pub drums: Arc<DrumShared>,
+    /// Parámetros y sample que suena del sampler de esta ranura.
+    pub sampler: Arc<SamplerShared>,
     /// Métricas de la ranura (voces y pico), para el panel incrustado.
     pub metrics: Arc<EngineMetrics>,
     peak_l: AtomicU32,
@@ -85,6 +94,7 @@ impl TrackSlotShared {
             kind: AtomicU8::new(EMPTY),
             synth: Arc::new(ParamStore::new()),
             drums: Arc::new(DrumShared::new(Arc::clone(&metrics))),
+            sampler: Arc::new(SamplerShared::new(Arc::clone(&metrics))),
             metrics,
             peak_l: AtomicU32::new(0),
             peak_r: AtomicU32::new(0),
