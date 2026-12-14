@@ -160,11 +160,10 @@ pub fn play(args: &PlayArgs) -> anyhow::Result<()> {
 
 /// Biblioteca de presets de usuario según el entorno (spec 005).
 pub fn preset_library() -> Option<sinte_preset::PresetLibrary> {
-    let library = sinte_preset::default_dir().map(sinte_preset::PresetLibrary::new);
-    if let Some(library) = &library {
-        tracing::info!(event = "preset_dir", dir = %library.dir().display());
-    } else {
+    let Some(dir) = sinte_preset::default_dir() else {
         tracing::warn!(event = "preset_dir_unavailable");
-    }
-    library
+        return None;
+    };
+    tracing::info!(event = "preset_dir", dir = %dir.display());
+    Some(sinte_preset::PresetLibrary::new(dir))
 }

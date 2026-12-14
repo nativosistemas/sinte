@@ -41,11 +41,19 @@ pub fn last_dropped_path(files: &[egui::DroppedFileHandle]) -> Option<PathBuf> {
 
 /// Abre el diálogo nativo (modal, en el hilo de la GUI). `None` si se cancela o si el
 /// sistema no tiene diálogo (sin portal XDG): el panel sigue admitiendo arrastrar y soltar.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn pick_wav() -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title("Cargar sample")
         .add_filter("WAV", &["wav", "WAV"])
         .pick_file()
+}
+
+/// En el navegador no hay diálogo síncrono ni rutas de archivo: el sampler no forma parte
+/// de la versión web (spec 015), así que nunca hay archivo elegido.
+#[cfg(target_arch = "wasm32")]
+pub fn pick_wav() -> Option<PathBuf> {
+    None
 }
 
 #[cfg(test)]

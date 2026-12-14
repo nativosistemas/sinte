@@ -1,7 +1,7 @@
 # Gates locales equivalentes a CI. `make ci` debe pasar antes de abrir un PR.
 CARGO ?= cargo
 
-.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke windows package
+.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke windows package web
 
 fmt:
 	$(CARGO) fmt --all
@@ -88,6 +88,11 @@ package:
 # (requisitos en el propio script).
 windows:
 	scripts/build-windows.sh
+
+# Sinte Osc para el navegador (spec 015): sitio estático en target/web.
+# Requiere el target wasm32-unknown-unknown y wasm-bindgen-cli (ver scripts/build-web.sh).
+web:
+	scripts/build-web.sh target/web
 
 clean:
 	$(CARGO) clean

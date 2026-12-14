@@ -254,3 +254,12 @@ pub const SAMPLE_RETIRE_POLL_MS: u64 = 100;
 pub const SAMPLE_OVERVIEW_POINTS: usize = 512;
 /// Release por defecto del sampler, en milisegundos (data-model de la spec 014).
 pub const SAMPLER_DEFAULT_RELEASE_MS: f32 = 150.0;
+
+// --- Versión web (spec 015) ---
+
+/// Canales del stream de Web Audio (estéreo, como el motor).
+pub const WEB_AUDIO_CHANNELS: u16 = 2;
+/// Frecuencia de muestreo que se pide al navegador, en Hz (todos admiten 48 kHz).
+pub const WEB_AUDIO_SAMPLE_RATE_HZ: u32 = 48_000;
+/// Tamaño de cada búfer de Web Audio, en frames: ≈ 21 ms a 48 kHz (research R3 de la spec 015).
+pub const WEB_AUDIO_BUFFER_FRAMES: u32 = 1_024;

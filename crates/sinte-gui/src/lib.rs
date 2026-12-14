@@ -34,24 +34,24 @@ pub const WINDOW_TITLE: &str = "Sinte Osc";
 pub const APP_ID: &str = "sinte-osc";
 
 /// Icono de la ventana (PNG de 256 px, el mismo que el del lanzador y el del `.exe`).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../assets/icons/sinte-osc-256.png");
 
 /// Decodifica el icono PNG de una ventana; si no se puede, deja el icono por defecto.
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 pub(crate) fn window_icon(png: &[u8]) -> egui::IconData {
     eframe::icon_data::from_png_bytes(png).unwrap_or_default()
 }
 
 /// Escala mínima de la ventana respecto al lienzo de diseño (por debajo el texto no se lee).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 const MIN_WINDOW_SCALE: f32 = 0.6;
 
 /// Abre la ventana y bloquea hasta que se cierra.
 ///
 /// # Errors
 /// Error de `eframe` si no se puede crear la ventana (sin pantalla, sin OpenGL…).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 pub fn run(context: GuiContext) -> Result<(), eframe::Error> {
     let viewport = egui::ViewportBuilder::default()
         .with_title(WINDOW_TITLE)

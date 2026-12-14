@@ -15,17 +15,17 @@ pub const WINDOW_TITLE: &str = "Sinte Drums";
 pub const APP_ID: &str = "sinte-drums";
 
 /// Icono de la ventana (PNG de 256 px).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../../assets/icons/sinte-drums-256.png");
 
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 const MIN_WINDOW_SCALE: f32 = 0.6;
 
 /// Abre la ventana de la caja y bloquea hasta que se cierra.
 ///
 /// # Errors
 /// Error de `eframe` si no se puede crear la ventana (sin pantalla, sin OpenGL…).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 pub fn run(context: DrumsContext) -> Result<(), eframe::Error> {
     use crate::layout::drums::{CANVAS_H, CANVAS_W};
     let viewport = egui::ViewportBuilder::default()

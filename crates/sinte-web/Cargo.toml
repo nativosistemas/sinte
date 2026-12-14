@@ -1,0 +1,53 @@
+[package]
+name = "sinte-web"
+description = "Sinte Osc en el navegador: WebAssembly con Web Audio, Web MIDI y presets en el navegador (spec 015)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Binario que corre en el navegador (`wasm32-unknown-unknown`, ver scripts/build-web.sh).
+# En nativo solo explica cómo construirlo; la parte pura (lib) se prueba en nativo.
+[[bin]]
+name = "sinte-osc-web"
+path = "src/main.rs"
+
+[dependencies]
+sinte-core.workspace = true
+
+# Todo lo que habla con el navegador solo se compila para wasm32: los builds nativos no
+# ganan dependencias (spec 015, research R1).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+sinte-preset.workspace = true
+sinte-audio = { workspace = true, features = ["web"] }
+sinte-gui = { workspace = true, features = ["standalone"] }
+eframe.workspace = true
+js-sys.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-time.workspace = true
+web-sys = { workspace = true, features = [
+    "console",
+    "CssStyleDeclaration",
+    "Document",
+    "Element",
+    "EventTarget",
+    "HtmlButtonElement",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "MidiAccess",
+    "MidiInput",
+    "MidiInputMap",
+    "MidiMessageEvent",
+    "MidiOptions",
+    "MidiPort",
+    "Navigator",
+    "Storage",
+    "Window",
+] }
+
+[lints]
+workspace = true

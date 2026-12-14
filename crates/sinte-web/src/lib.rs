@@ -1,0 +1,77 @@
+//! # sinte-web
+//!
+//! Sinte Osc en el navegador (spec 015). Es una tercera raíz de composición, como
+//! `sinte-app` y `sinte-plugin`: conecta el motor de `sinte-core` con Web Audio (vía
+//! `sinte-audio`), Web MIDI y el `localStorage` del navegador, y abre el mismo panel de
+//! `sinte-gui` en un `<canvas>`.
+//!
+//! Este módulo raíz es puro y se prueba en nativo; lo que habla con el navegador vive en
+//! [`web`] y solo se compila para `wasm32`.
+#![forbid(unsafe_code)]
+
+#[cfg(target_arch = "wasm32")]
+pub mod web;
+
+/// Prefijo de las claves de `localStorage` con los presets de usuario de Sinte Osc. El
+/// nombre del preset va detrás, ya validado como en disco (FR-1507).
+pub const PRESET_KEY_PREFIX: &str = "sinte-osc/presets/";
+
+/// Texto de la cabecera para las entradas MIDI conectadas: ninguna ⇒ `None` («Sin MIDI»),
+/// una ⇒ su nombre, varias ⇒ la primera y cuántas más hay (FR-1505).
+pub fn midi_port_label(names: &[String]) -> Option<String> {
+    let (first, rest) = names.split_first()?;
+    Some(if rest.is_empty() {
+        first.clone()
+    } else {
+        format!("{first} (+{})", rest.len())
+    })
+}
+
+/// Texto de la cabecera para el audio: dispositivo y frecuencia, como en la app nativa.
+pub fn audio_label(device: &str, sample_rate_hz: u32) -> String {
+    format!("{device} · {sample_rate_hz} Hz")
+}
+
+/// Semilla del motor a partir de los nanosegundos desde la época Unix (no criptográfica:
+/// solo ruido y PHASE RAND, como `live_seed` en nativo). Sin reloj, o fuera de rango, da 1.
+pub fn seed_from_nanos(nanos: Option<u128>) -> u64 {
+    nanos
+        .and_then(|n| u64::try_from(n).ok())
+        .unwrap_or(1)
+        .max(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn midi_label_names_the_first_port_and_counts_the_rest() {
+        assert_eq!(midi_port_label(&[]), None);
+        assert_eq!(
+            midi_port_label(&["Teclado".to_owned()]),
+            Some("Teclado".to_owned())
+        );
+        let three = ["A".to_owned(), "B".to_owned(), "C".to_owned()];
+        assert_eq!(midi_port_label(&three), Some("A (+2)".to_owned()));
+    }
+
+    #[test]
+    fn audio_label_matches_the_native_header() {
+        assert_eq!(audio_label("Web Audio", 48_000), "Web Audio · 48000 Hz");
+    }
+
+    #[test]
+    fn seed_is_never_zero_and_saturates_to_one() {
+        assert_eq!(seed_from_nanos(None), 1);
+        assert_eq!(seed_from_nanos(Some(0)), 1);
+        assert_eq!(seed_from_nanos(Some(u128::MAX)), 1);
+        assert_eq!(seed_from_nanos(Some(1_765_000_000_123)), 1_765_000_000_123);
+    }
+
+    #[test]
+    fn preset_keys_are_namespaced() {
+        assert!(PRESET_KEY_PREFIX.ends_with('/'));
+        assert!(PRESET_KEY_PREFIX.starts_with("sinte-osc"));
+    }
+}
