@@ -1,0 +1,30 @@
+[package]
+name = "sinte-mcp"
+description = "Servidor MCP de Sinte (spec 020): herramientas para Sinte Osc, Drums, Sampler y Studio sobre archivos"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sinte-mcp"
+path = "src/main.rs"
+
+[dependencies]
+sinte-core.workspace = true
+sinte-preset.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+hound.workspace = true
+assert_cmd.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

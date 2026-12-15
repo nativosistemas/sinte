@@ -1,7 +1,7 @@
 # Gates locales equivalentes a CI. `make ci` debe pasar antes de abrir un PR.
 CARGO ?= cargo
 
-.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke windows package web
+.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke windows package web mcp
 
 fmt:
 	$(CARGO) fmt --all
@@ -97,3 +97,7 @@ web:
 
 clean:
 	$(CARGO) clean
+
+# Servidor MCP (spec 020): un asistente crea presets, kits y proyectos y los renderiza a WAV.
+mcp:
+	$(CARGO) build --release --locked -p sinte-mcp

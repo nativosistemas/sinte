@@ -26,6 +26,12 @@ Están fijadas en `plan.md` → "Decisiones de bajo nivel". En particular:
   `sinte_preset::studio::render`, compartido con `sinte-app`; sus
   dependencias de navegador van solo en `[target.'cfg(target_arch = "wasm32")'.dependencies]` y la
   parte pura (`lib.rs`) se prueba en nativo. En código que compile para `wasm32`, el tiempo sale de `web-time`, no de `std::time`.
+- MCP (spec 020): `sinte-mcp` es la raíz de composición del servidor MCP (stdio, JSON-RPC sobre
+  `serde_json`, sin SDK); depende solo de `sinte-core` y `sinte-preset`. Toda escritura pasa por
+  `Workspace` (`workspace.rs`): nombres con `validate_name`, nada fuera de la carpeta de trabajo,
+  nada se sobrescribe sin `overwrite` y nunca se borra un archivo del usuario. Todo render usa el
+  motor del estudio (`sinte_preset::studio::render`). Herramienta nueva ⇒ entra en
+  `contracts/mcp-tools.md` y en `TOOLS` (`tools/mod.rs`).
 - Cualquier cambio de estas reglas requiere enmendar la constitución o crear una nueva spec.
 
 ## Comandos
@@ -35,6 +41,7 @@ make fmt lint test        # obligatorio antes de dar una tarea por terminada
 make cov deny audit       # gates de CI
 cargo run -p sinte-app -- render --note 69 out.wav   # validación headless
 make plugin               # bundles CLAP + VST3 en target/plugins
+make mcp                  # servidor MCP en target/release/sinte-mcp (spec 020)
 make web                  # Sinte en el navegador en target/web: osc/, drums/, sampler/, studio/ (specs 015-018)
 ```
 

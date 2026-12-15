@@ -8,6 +8,7 @@ members = [
     "crates/sinte-app",
     "crates/sinte-plugin",
     "crates/sinte-web",
+    "crates/sinte-mcp",
 ]
 
 [workspace.package]

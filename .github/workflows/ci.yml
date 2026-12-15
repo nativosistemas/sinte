@@ -63,6 +63,8 @@ jobs:
       # Pirámide: unit + integración + e2e + doc-tests.
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p sinte-app
+      # Servidor MCP (spec 020): binario release en los dos sistemas.
+      - run: cargo build --release --locked -p sinte-mcp
       # Plugin CLAP + VST3 (spec 008): compila, empaqueta y publica los bundles como artefacto.
       - run: cargo build --release --locked -p sinte-plugin
       - shell: bash

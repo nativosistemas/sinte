@@ -295,6 +295,37 @@ en cada PR el sitio entero como artefacto `sinte-web` y cada programa por separa
 - **Limitaciones**: sin el comando `render` de la línea de comandos; el audio se agenda desde la
   página, así que con la pestaña en segundo plano puede cortarse.
 
+## Sinte con Claude (MCP)
+
+`sinte-mcp` es un servidor [MCP](https://modelcontextprotocol.io) (spec 020): Claude u otro asistente
+con MCP crea presets de Sinte Osc, kits de Sinte Drums, presets de Sinte Sampler y proyectos de Sinte
+Studio, y los renderiza a WAV. Trabaja sobre archivos en una carpeta; no controla programas abiertos.
+
+```bash
+make mcp                       # target/release/sinte-mcp
+```
+
+- **Claude Code**: `claude mcp add sinte -- /ruta/a/sinte-mcp --dir /ruta/a/mi-carpeta`
+- **Claude Desktop**: en `claude_desktop_config.json` (Configuración → Desarrollador → Editar
+  configuración):
+
+  ```json
+  { "mcpServers": { "sinte": { "command": "/ruta/a/sinte-mcp", "args": ["--dir", "/ruta/a/mi-carpeta"] } } }
+  ```
+
+Sin `--dir` usa el directorio de presets de Sinte, así que lo que guarda aparece en los programas.
+
+| Herramienta | Qué hace |
+|-------------|----------|
+| `list_files`, `list_parameters` | Qué hay en la carpeta y qué parámetros tiene cada programa |
+| `osc_save_preset`, `osc_render` | Preset de Sinte Osc; tocar notas y guardar el WAV |
+| `drums_save_kit`, `drums_render` | Kit con patrones de 16 pasos; tocar un patrón N compases |
+| `sampler_save_preset`, `sampler_render` | Preset con un sample de fábrica o un `.wav` de `samples/` |
+| `studio_save_project`, `studio_export` | Proyecto de hasta 8 pistas con clips; exportar la canción |
+
+Escribe solo dentro de la carpeta (`drums/`, `sampler/`, `projects/`, `wav/`), no sobrescribe nada
+sin `overwrite: true` y nunca borra archivos. Los renders duran como mucho 60 s (5 min para Studio).
+
 ## Arquitectura
 
 ```text
@@ -311,6 +342,7 @@ monitor (no-RT)      teclado → NoteSink
    │ CLI, logging, WAV  │
    └──── sinte-web ─────┘   raíz de composición del navegador (wasm32):
                             Web Audio, Web MIDI, presets y proyectos en localStorage
+sinte-mcp   raíz de composición del servidor MCP: solo sinte-core + sinte-preset, stdio y archivos
 ```
 
 Hilos: **GUI** (main) · **audio** (cpal, tiempo real) · **MIDI** (midir) · **monitor** (logs de métricas).
@@ -340,6 +372,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 017: Sinte Sampler en el navegador | [specs/017-web-sampler/spec.md](specs/017-web-sampler/spec.md) |
 | Spec 018: Sinte Studio en el navegador | [specs/018-web-studio/spec.md](specs/018-web-studio/spec.md) |
 | Spec 019: Sinte en el navegador publicado en GitHub Pages | [specs/019-web-pages/spec.md](specs/019-web-pages/spec.md) |
+| Spec 020: servidor MCP para Osc, Drums, Sampler y Studio | [specs/020-mcp-server/spec.md](specs/020-mcp-server/spec.md) |
 | Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
 | Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
 | Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |

@@ -1,14 +1,16 @@
 <!--
 Sync Impact Report
-- Version: 1.3.3 → 1.3.4 (PATCH: redacción)
-- Principios modificados: ninguno
-- Secciones modificadas: Flujo de Trabajo y Quality Gates (el gate de build release corre en Linux y
-  Windows; macOS solo en el workflow de release)
-- Motivo: GitHub cancelaba el job `test` de macOS por falta de equipos y dejaba los PR en rojo
+- Version: 1.3.4 → 1.4.0 (MINOR: nueva raíz de composición)
+- Principios modificados: V. Arquitectura Modular y SOLID (cuarta raíz de composición `sinte-mcp`)
+- Secciones modificadas: ninguna más
+- Motivo: servidor MCP para que un asistente cree presets, kits y proyectos y los renderice a WAV
+  (specs/020-mcp-server)
 - Plantillas revisadas: plan-template.md ✅, spec-template.md ✅, tasks-template.md ✅ (sin cambios)
 - TODOs pendientes: ninguno
 
 Historial
+- 1.4.0 (2026-12-15): cuarta raíz de composición `sinte-mcp`, servidor MCP sobre archivos (specs/020-mcp-server).
+- 1.3.4 (2026-12-15): el gate de build release corre en Linux y Windows; macOS solo en el release.
 - 1.3.3 (2026-12-15): la plataforma web cubre también Sinte Studio (specs/018-web-studio).
 - 1.3.2 (2026-12-15): la plataforma web cubre también Sinte Sampler (specs/017-web-sampler).
 - 1.3.1 (2026-12-15): la plataforma web cubre Sinte Osc y Sinte Drums (specs/016-web-drums).
@@ -91,6 +93,10 @@ Los tipos numéricos están fijados por la especificación y no se eligen ad hoc
   `sinte-core`, `sinte-preset`, `sinte-audio` y `sinte-gui`, nunca de `sinte-app` ni de `sinte-plugin`.
   Sus dependencias de navegador (`wasm-bindgen`, `web-sys`, …) solo se compilan para `wasm32` y no
   llegan a los builds nativos.
+  `sinte-mcp` es la cuarta raíz de composición (un asistente con MCP hace de usuario): un binario
+  sin audio ni ventana que trabaja sobre archivos; depende solo de `sinte-core` y `sinte-preset`,
+  nunca de `sinte-audio`, `sinte-gui`, `sinte-app`, `sinte-plugin` ni `sinte-web`. Solo escribe
+  dentro de su carpeta de trabajo y nunca borra archivos del usuario.
 - `sinte-core` no depende de ningún crate de E/S, GUI ni audio del sistema.
 - **S**: cada módulo tiene una única responsabilidad (fase, forma de onda, pitch, suavizado, envolvente…).
 - **O**: nuevas formas de onda o backends se añaden implementando traits, no editando `match` dispersos.
@@ -169,4 +175,4 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
 - Toda revisión de código verifica el cumplimiento; la complejidad no justificada se rechaza.
 - Guía operativa para agentes: `CLAUDE.md` en la raíz del repositorio.
 
-**Version**: 1.3.4 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-15
+**Version**: 1.4.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-15
