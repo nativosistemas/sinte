@@ -10,3 +10,6 @@ lcov.info
 # Samples de fábrica del sampler y corpus de pruebas WAV (spec 014).
 !assets/samples/*.wav
 !crates/**/fixtures/**/*.wav
+
+# Librerías de samples externas descargadas localmente (no redistribuibles).
+/samples/
