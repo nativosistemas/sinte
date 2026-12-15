@@ -6,14 +6,11 @@
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
-    sinte_web::web::main();
+    sinte_web::web::osc::main();
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> std::process::ExitCode {
-    eprintln!(
-        "sinte-osc-web solo funciona en el navegador. Constrúyelo con `make web` \
-         (scripts/build-web.sh) y abre target/web/index.html con un servidor local."
-    );
+    eprintln!("{}", sinte_web::native_hint("sinte-osc-web"));
     std::process::ExitCode::from(2)
 }

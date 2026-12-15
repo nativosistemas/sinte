@@ -1,7 +1,8 @@
-//! Presets de usuario en el `localStorage` del navegador (FR-1506 – FR-1508).
+//! Presets de usuario en el `localStorage` del navegador (FR-1506 – FR-1508; kits de Sinte
+//! Drums en la spec 016).
 
-use sinte_preset::PresetError;
 use sinte_preset::text_store::TextStore;
+use sinte_preset::{PresetError, PresetFormat, PresetLibraryOf};
 use std::sync::Arc;
 use web_sys::Storage;
 
@@ -44,16 +45,14 @@ impl TextStore for LocalStorage {
     }
 }
 
-/// Biblioteca de presets de usuario en `localStorage`, o `None` si el navegador no lo da
-/// (modo privado estricto, almacenamiento desactivado): entonces solo hay presets de fábrica.
-pub fn preset_library() -> Option<sinte_preset::PresetLibrary> {
+/// Biblioteca de presets de usuario en `localStorage`, con las claves `prefix` + nombre, o
+/// `None` si el navegador no da almacenamiento (modo privado estricto, almacenamiento
+/// desactivado): entonces solo hay presets de fábrica.
+pub fn library<F: PresetFormat>(prefix: &str) -> Option<PresetLibraryOf<F>> {
     match storage() {
         Ok(_) => {
-            tracing::info!(event = "preset_store", store = "localStorage");
-            Some(sinte_preset::PresetLibrary::in_store(
-                Arc::new(LocalStorage),
-                crate::PRESET_KEY_PREFIX,
-            ))
+            tracing::info!(event = "preset_store", store = "localStorage", prefix);
+            Some(PresetLibraryOf::in_store(Arc::new(LocalStorage), prefix))
         }
         Err(error) => {
             tracing::warn!(event = "preset_dir_unavailable", reason = %error);

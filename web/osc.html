@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Sinte Osc en el navegador (spec 015). scripts/build-web.sh lo copia como osc/index.html,
+     junto al módulo que genera wasm-bindgen (sinte-osc-web.js + sinte-osc-web_bg.wasm). -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinte Osc</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sinte"></canvas>
+  <div id="cover">
+    <h1>Sinte Osc</h1>
+    <p>Sintetizador de un oscilador. El navegador solo deja sonar audio después de un clic.
+       Tocá con el ratón, con el teclado de la computadora (fila A S D F…) o con un teclado MIDI.</p>
+    <button id="start" type="button" disabled>Cargando…</button>
+    <p id="status" role="status"></p>
+    <p><a href="../">Otros programas de Sinte</a></p>
+    <noscript><p>Sinte necesita JavaScript y WebAssembly.</p></noscript>
+  </div>
+  <script type="module">
+    import init from "./sinte-osc-web.js";
+    init().catch((error) => {
+      document.getElementById("status").textContent =
+        "No se pudo cargar Sinte (¿el navegador admite WebAssembly?).";
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

@@ -73,6 +73,12 @@ impl DrumsApp {
         }
     }
 
+    /// Cambia el puerto MIDI que muestra la cabecera. La versión web (spec 016) lo conecta
+    /// después de abrir el panel, cuando el navegador concede el acceso a MIDI.
+    pub fn set_midi_port(&mut self, port: Option<String>) {
+        self.ctx.midi_port = port;
+    }
+
     /// Indica si el anfitrión marca tempo y transporte (lo actualiza el plugin).
     pub fn set_host_transport(&mut self, host: bool) {
         self.ctx.host_transport = host;

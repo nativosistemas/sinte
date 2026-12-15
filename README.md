@@ -9,7 +9,7 @@ Cuatro programas de música escritos en Rust, más un plugin para DAW:
 | **Sinte Sampler** | `sinte-sampler` | Sampler: carga un WAV y tócalo por todo el teclado, con ADSR, filtro y efectos |
 | **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte, Sinte Drums y Sinte Sampler, grábalas y exporta a WAV |
 | **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte», «Sinte Drums» y «Sinte Sampler» dentro de un DAW |
-| **Sinte Osc web** | `sinte-osc-web` | Sinte Osc en el navegador, con WebAssembly ([ver abajo](#sinte-osc-en-el-navegador)) |
+| **Sinte web** | `sinte-osc-web`, `sinte-drums-web` | Sinte Osc y Sinte Drums en el navegador, con WebAssembly ([ver abajo](#sinte-en-el-navegador)) |
 
 ## Descargar
 
@@ -245,10 +245,11 @@ Hace falta [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (varian
 forma estática y comprueba que cada binario tenga ASLR de alta entropía y DEP, y que no dependa de ninguna
 DLL de la cadena de compilación. Los binarios oficiales de cada release se compilan en CI con MSVC.
 
-## Sinte Osc en el navegador
+## Sinte en el navegador
 
-Sinte Osc también corre en el navegador con WebAssembly (spec 015), sin instalar nada: el mismo panel,
-el teclado en pantalla y el de la computadora, MIDI si el navegador lo permite y presets.
+Sinte Osc (spec 015) y Sinte Drums (spec 016) también corren en el navegador con WebAssembly, sin
+instalar nada: el mismo panel, el teclado de la computadora, MIDI si el navegador lo permite y presets o
+kits propios.
 
 Requisitos, una vez:
 
@@ -260,23 +261,24 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked   # la versión de was
 Construir y abrir:
 
 ```bash
-make web                                   # sitio estático en target/web
+make web                                   # sitio estático en target/web: portada, osc/ y drums/
 python3 -m http.server -d target/web 8080  # cualquier servidor estático vale
 ```
 
-Abre <http://localhost:8080> y pulsa **Empezar** (los navegadores solo dejan sonar audio después de
-un clic). No funciona abriendo `index.html` como archivo (`file://`). El CI publica el sitio en cada PR
-como artefacto `sinte-osc-web`.
+Abre <http://localhost:8080>, elige un programa y pulsa **Empezar** (los navegadores solo dejan sonar
+audio después de un clic). No funciona abriendo los `index.html` como archivo (`file://`). El CI publica
+en cada PR el sitio entero como artefacto `sinte-web` y cada programa por separado (`sinte-osc-web`,
+`sinte-drums-web`).
 
 - **Navegadores**: Chrome, Edge, Firefox y Safari de escritorio actuales (hacen falta WebAssembly,
   WebGL y Web Audio).
 - **MIDI**: con Web MIDI (Chrome, Edge, Firefox), el navegador pide permiso al empezar; todas las
-  entradas tocan el sinte y se pueden conectar o desconectar sin recargar. No se pide acceso a SysEx.
-- **Presets**: los de fábrica, más los tuyos, que se guardan en el almacenamiento del navegador
-  (`localStorage`, claves `sinte-osc/presets/<nombre>`). Son del navegador y del sitio donde los
-  guardaste: borrar los datos del sitio los borra.
-- **Limitaciones**: solo Sinte Osc (Drums, Sampler y Studio siguen siendo de escritorio); sin render a
-  WAV; el audio se agenda desde la página, así que con la pestaña en segundo plano puede cortarse.
+  entradas tocan el programa y se pueden conectar o desconectar sin recargar. No se pide acceso a SysEx.
+- **Presets y kits**: los de fábrica, más los tuyos, que se guardan en el almacenamiento del navegador
+  (`localStorage`, claves `sinte-osc/presets/<nombre>` y `sinte-drums/kits/<nombre>`). Son del
+  navegador y del sitio donde los guardaste: borrar los datos del sitio los borra.
+- **Limitaciones**: Sinte Sampler y Sinte Studio siguen siendo de escritorio; sin render a WAV; el audio
+  se agenda desde la página, así que con la pestaña en segundo plano puede cortarse.
 
 ## Arquitectura
 
@@ -319,6 +321,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 012: sub-oscilador, PWM y chorus | [specs/012-juno-sub-pwm-chorus/spec.md](specs/012-juno-sub-pwm-chorus/spec.md) |
 | Spec 014: sampler «Sinte Sampler» | [specs/014-sinte-sampler/spec.md](specs/014-sinte-sampler/spec.md) |
 | Spec 015: Sinte Osc en el navegador | [specs/015-web-wasm/spec.md](specs/015-web-wasm/spec.md) |
+| Spec 016: Sinte Drums en el navegador | [specs/016-web-drums/spec.md](specs/016-web-drums/spec.md) |
 | Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
 | Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
 | Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |

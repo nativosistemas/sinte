@@ -19,9 +19,10 @@ Están fijadas en `plan.md` → "Decisiones de bajo nivel". En particular:
   controles solo de `widgets/`; todo control nuevo se añade al `hit_rects()` de su módulo.
 - Plugin (spec 008): `sinte-plugin` no escribe `unsafe` (solo las macros de exportación); todo lo que
   llega del DAW se sanea en `params.rs`; `process` cumple las mismas reglas que el callback de audio.
-- Web (spec 015): `sinte-web` es la raíz de composición del navegador; sus dependencias de navegador
-  van solo en `[target.'cfg(target_arch = "wasm32")'.dependencies]` y la parte pura (`lib.rs`) se
-  prueba en nativo. En código que compile para `wasm32`, el tiempo sale de `web-time`, no de `std::time`.
+- Web (specs 015 y 016): `sinte-web` es la raíz de composición del navegador, con un binario por
+  programa (`sinte-osc-web`, `sinte-drums-web`) y el arranque común en `web/start.rs`; sus
+  dependencias de navegador van solo en `[target.'cfg(target_arch = "wasm32")'.dependencies]` y la
+  parte pura (`lib.rs`) se prueba en nativo. En código que compile para `wasm32`, el tiempo sale de `web-time`, no de `std::time`.
 - Cualquier cambio de estas reglas requiere enmendar la constitución o crear una nueva spec.
 
 ## Comandos
@@ -31,7 +32,7 @@ make fmt lint test        # obligatorio antes de dar una tarea por terminada
 make cov deny audit       # gates de CI
 cargo run -p sinte-app -- render --note 69 out.wav   # validación headless
 make plugin               # bundles CLAP + VST3 en target/plugins
-make web                  # Sinte Osc para el navegador en target/web (spec 015)
+make web                  # Sinte en el navegador en target/web: osc/, drums/ (specs 015 y 016)
 ```
 
 ## Estilo

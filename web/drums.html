@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Sinte Drums en el navegador (spec 016). scripts/build-web.sh lo copia como drums/index.html,
+     junto al módulo que genera wasm-bindgen (sinte-drums-web.js + sinte-drums-web_bg.wasm). -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinte Drums</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sinte"></canvas>
+  <div id="cover">
+    <h1>Sinte Drums</h1>
+    <p>Caja de ritmos con secuenciador de 16 pasos. El navegador solo deja sonar audio después de
+       un clic. La barra espaciadora arranca y para el patrón; las teclas A S D F G H J K disparan
+       los ocho instrumentos, y un teclado o controlador MIDI también.</p>
+    <button id="start" type="button" disabled>Cargando…</button>
+    <p id="status" role="status"></p>
+    <p><a href="../">Otros programas de Sinte</a></p>
+    <noscript><p>Sinte necesita JavaScript y WebAssembly.</p></noscript>
+  </div>
+  <script type="module">
+    import init from "./sinte-drums-web.js";
+    init().catch((error) => {
+      document.getElementById("status").textContent =
+        "No se pudo cargar Sinte (¿el navegador admite WebAssembly?).";
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

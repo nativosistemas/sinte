@@ -89,7 +89,8 @@ package:
 windows:
 	scripts/build-windows.sh
 
-# Sinte Osc para el navegador (spec 015): sitio estático en target/web.
+# Sinte en el navegador (specs 015 y 016): sitio estático en target/web, con una carpeta
+# por programa (osc/, drums/).
 # Requiere el target wasm32-unknown-unknown y wasm-bindgen-cli (ver scripts/build-web.sh).
 web:
 	scripts/build-web.sh target/web

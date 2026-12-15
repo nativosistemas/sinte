@@ -112,7 +112,8 @@ jobs:
         with: { name: gui-smoke, path: "*-smoke.ppm" }
 
   web:
-    # Sinte Osc en el navegador (spec 015): lint para wasm32 y sitio estático como artefacto.
+    # Sinte en el navegador (specs 015 y 016): lint para wasm32 y sitio estático como artefactos:
+    # el sitio entero (`sinte-web`) y cada programa por separado.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -129,7 +130,11 @@ jobs:
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p sinte-web -- -D warnings
       - run: scripts/build-web.sh target/web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: sinte-osc-web, path: target/web }
+        with: { name: sinte-web, path: target/web }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sinte-osc-web, path: target/web/osc }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sinte-drums-web, path: target/web/drums }
 
   supply-chain:
     runs-on: ubuntu-latest
