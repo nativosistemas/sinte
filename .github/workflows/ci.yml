@@ -112,7 +112,7 @@ jobs:
         with: { name: gui-smoke, path: "*-smoke.ppm" }
 
   web:
-    # Sinte en el navegador (specs 015, 016 y 017): lint para wasm32 y sitio estático como artefactos:
+    # Sinte en el navegador (specs 015 a 018): lint para wasm32 y sitio estático como artefactos:
     # el sitio entero (`sinte-web`) y cada programa por separado.
     runs-on: ubuntu-latest
     timeout-minutes: 45
