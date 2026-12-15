@@ -8,18 +8,25 @@
 use super::factory::FactorySample;
 use super::format::SamplerPreset;
 use super::overview::SampleOverview;
-use super::wav::{display_name, load_factory, read_path};
+use super::wav::{display_name, load_factory, read_path, read_wav};
 use sinte_core::ParamStoreOf;
-use sinte_core::constants::SAMPLE_RETIRE_POLL_MS;
+use sinte_core::constants::{
+    BROWSER_SAMPLE_SLOTS, MAX_BROWSER_SAMPLE_NAME_BYTES, SAMPLE_RETIRE_POLL_MS,
+};
 use sinte_core::sampler::{
     Channels, SampleBuffer, SampleError, SampleErrorKind, SampleLink, SampleSwap, SamplerParamId,
 };
+use std::collections::VecDeque;
+use std::io::Cursor;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+// En wasm32 `std::time::Instant::now` entra en pánico; `web_time` usa `performance.now()` y en
+// nativo es `std::time::Instant` (spec 017).
+use web_time::Instant;
 
 /// De dónde viene un sample (lo que se guarda en presets, estado y proyectos).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -31,6 +38,35 @@ pub enum SampleRef {
     Path(String),
     /// Sample de fábrica incrustado en el binario.
     Factory(FactorySample),
+    /// Archivo que se cargó en el navegador (spec 017): solo su nombre, saneado con
+    /// [`browser_sample_name`]. Su audio vive en memoria durante la sesión; fuera de ella (otra
+    /// sesión, escritorio, plugin) es un sample que falta.
+    Browser(String),
+}
+
+/// Nombre de un archivo cargado en el navegador tal como se guarda en un preset: solo el nombre
+/// (sin carpetas), sin caracteres de control y como mucho `MAX_BROWSER_SAMPLE_NAME_BYTES`; si no
+/// queda nada, `sample.wav`.
+pub fn browser_sample_name(raw: &str) -> String {
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or_default();
+    let mut name = String::new();
+    for c in base.chars().filter(|c| !c.is_control()) {
+        if name.len() + c.len_utf8() > MAX_BROWSER_SAMPLE_NAME_BYTES {
+            break;
+        }
+        name.push(c);
+    }
+    if name.trim().is_empty() {
+        "sample.wav".to_owned()
+    } else {
+        name
+    }
+}
+
+/// `true` si `name` es un nombre que [`browser_sample_name`] puede producir (lo que acepta un
+/// preset en `{"browser": …}`).
+pub fn is_browser_sample_name(name: &str) -> bool {
+    browser_sample_name(name) == name
 }
 
 /// Quién pidió la carga (campo `origin` de los logs).
@@ -148,6 +184,15 @@ pub fn load_factory_sample(sample: FactorySample, id: u64) -> Result<LoadedSampl
 }
 
 fn loaded(buffer: SampleBuffer, id: u64, source: SampleRef, name: String) -> LoadedSample {
+    loaded_shared(Arc::new(buffer), id, source, name)
+}
+
+fn loaded_shared(
+    buffer: Arc<SampleBuffer>,
+    id: u64,
+    source: SampleRef,
+    name: String,
+) -> LoadedSample {
     let info = SampleInfo {
         id,
         source,
@@ -158,10 +203,7 @@ fn loaded(buffer: SampleBuffer, id: u64, source: SampleRef, name: String) -> Loa
         sample_rate_hz: buffer.sample_rate_hz(),
         overview: SampleOverview::of(&buffer),
     };
-    LoadedSample {
-        buffer: Arc::new(buffer),
-        info,
-    }
+    LoadedSample { buffer, info }
 }
 
 /// Estado compartido entre el hilo `sample-loader` y quien usa el cargador.
@@ -175,6 +217,8 @@ struct Inner {
     /// Referencia del sample del sonido actual (lo que se guarda en un preset).
     source: Mutex<SampleRef>,
     next_id: AtomicU64,
+    /// Samples cargados en el navegador durante la sesión, del más antiguo al más nuevo.
+    browser: Mutex<VecDeque<(String, Arc<SampleBuffer>)>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -264,6 +308,25 @@ impl Inner {
         tracing::info!(event = "sample_unloaded", id = 0);
     }
 
+    /// Sample del navegador guardado en la sesión con ese nombre.
+    fn browser_sample(&self, name: &str) -> Option<Arc<SampleBuffer>> {
+        lock(&self.browser)
+            .iter()
+            .find(|(stored, _)| stored == name)
+            .map(|(_, buffer)| Arc::clone(buffer))
+    }
+
+    /// Guarda un sample del navegador; el del mismo nombre se sustituye y, si no caben, se
+    /// olvida el más antiguo (`BROWSER_SAMPLE_SLOTS`).
+    fn keep_browser_sample(&self, name: &str, buffer: Arc<SampleBuffer>) {
+        let mut slots = lock(&self.browser);
+        slots.retain(|(stored, _)| stored != name);
+        slots.push_back((name.to_owned(), buffer));
+        while slots.len() > BROWSER_SAMPLE_SLOTS {
+            slots.pop_front();
+        }
+    }
+
     fn load(&self, source: &SampleRef, origin: LoadOrigin) -> Result<SampleInfo, SampleError> {
         let started = Instant::now();
         if *source == SampleRef::None {
@@ -274,6 +337,10 @@ impl Inner {
         let result = match source {
             SampleRef::Path(path) => load_path(Path::new(path), id),
             SampleRef::Factory(sample) => load_factory_sample(*sample, id),
+            SampleRef::Browser(name) => self.browser_sample(name).map_or_else(
+                || Err(SampleError::new(name.as_str(), SampleErrorKind::NotFound)),
+                |buffer| Ok(loaded_shared(buffer, id, source.clone(), name.clone())),
+            ),
             SampleRef::None => return Ok(empty_info()),
         };
         match result {
@@ -356,6 +423,7 @@ impl SampleLoader {
             current: Mutex::new(None),
             source: Mutex::new(SampleRef::None),
             next_id: AtomicU64::new(1),
+            browser: Mutex::new(VecDeque::new()),
         });
         let (tx, rx) = mpsc::channel::<Command>();
         let worker = Arc::clone(&inner);
@@ -481,6 +549,54 @@ impl SampleLoader {
         self.inner.load(source, origin)
     }
 
+    /// Carga ya un WAV que el navegador leyó (botón LOAD o arrastrar y soltar en la versión
+    /// web, spec 017): lo valida como un archivo de disco, lo guarda en la sesión con su nombre
+    /// saneado y lo hace sonar como [`SampleRef::Browser`].
+    ///
+    /// # Errors
+    /// [`SampleError`] si los bytes no son un WAV que se pueda usar; el sample anterior sigue
+    /// sonando.
+    pub fn load_bytes(
+        &self,
+        raw_name: &str,
+        bytes: &[u8],
+        origin: LoadOrigin,
+    ) -> Result<SampleInfo, SampleError> {
+        let name = browser_sample_name(raw_name);
+        let source = SampleRef::Browser(name.clone());
+        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        match read_wav(Cursor::new(bytes), len, &name) {
+            Ok(buffer) => {
+                self.inner.keep_browser_sample(&name, Arc::new(buffer));
+                self.inner.load(&source, origin)
+            }
+            Err(error) => {
+                self.inner.fail(&source, origin, &error);
+                Err(error)
+            }
+        }
+    }
+
+    /// Registra que un archivo del navegador no se pudo usar sin llegar a leerlo (demasiado
+    /// grande para leerlo entero, o el navegador no lo pudo leer). El sample anterior sigue
+    /// sonando.
+    pub fn fail_browser(
+        &self,
+        raw_name: &str,
+        kind: SampleErrorKind,
+        origin: LoadOrigin,
+    ) -> SampleError {
+        let name = browser_sample_name(raw_name);
+        let error = SampleError::new(&name, kind);
+        self.inner.fail(&SampleRef::Browser(name), origin, &error);
+        error
+    }
+
+    /// Marca que se está leyendo un archivo del navegador (la lectura es asíncrona).
+    pub fn mark_loading(&self) {
+        *lock(&self.inner.status) = SampleStatus::Loading;
+    }
+
     /// Estado para el panel.
     pub fn status(&self) -> SampleStatus {
         lock(&self.inner.status).clone()
@@ -570,6 +686,127 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         false
+    }
+
+    /// Bytes de un WAV mono de 16 bits con `frames` muestras.
+    fn wav_bytes(frames: usize) -> Vec<u8> {
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        let mut w = hound::WavWriter::new(&mut cursor, spec).unwrap();
+        for _ in 0..frames {
+            w.write_sample(1_000_i16).unwrap();
+        }
+        w.finalize().unwrap();
+        cursor.into_inner()
+    }
+
+    #[test]
+    fn browser_names_keep_only_the_file_name() {
+        assert_eq!(browser_sample_name("voz.wav"), "voz.wav");
+        assert_eq!(browser_sample_name("C:\\a\\b.wav"), "b.wav");
+        assert_eq!(browser_sample_name("/x/y/c.wav"), "c.wav");
+        assert_eq!(browser_sample_name("a\u{7}b.wav"), "ab.wav");
+        assert_eq!(browser_sample_name(""), "sample.wav");
+        assert_eq!(browser_sample_name("carpeta/"), "sample.wav");
+        let long = "ñ".repeat(MAX_BROWSER_SAMPLE_NAME_BYTES);
+        let cut = browser_sample_name(&long);
+        assert!(cut.len() <= MAX_BROWSER_SAMPLE_NAME_BYTES && cut.starts_with('ñ'));
+        assert!(is_browser_sample_name("voz.wav"));
+        assert!(!is_browser_sample_name("a/voz.wav"));
+        assert!(!is_browser_sample_name(""));
+    }
+
+    #[test]
+    fn browser_bytes_load_and_stay_in_the_session() {
+        let (mut s, link, shared) = engine();
+        let loader = SampleLoader::new(link);
+        let info = loader
+            .load_bytes("/fake/voz.wav", &wav_bytes(480), LoadOrigin::Gui)
+            .unwrap();
+        assert_eq!(info.display_name, "voz.wav");
+        assert_eq!(info.source, SampleRef::Browser("voz.wav".to_owned()));
+        assert_eq!(info.frames, 480);
+        render(&mut s);
+        assert_eq!(shared.active_sample_id(), info.id);
+        assert_eq!(loader.source(), SampleRef::Browser("voz.wav".to_owned()));
+        // Un preset que lo nombra lo vuelve a encontrar en la sesión.
+        let again = loader
+            .load_now(
+                &SampleRef::Browser("voz.wav".to_owned()),
+                LoadOrigin::Preset,
+            )
+            .unwrap();
+        assert!(again.id > info.id);
+        assert_eq!(again.frames, 480);
+    }
+
+    #[test]
+    fn browser_samples_outside_the_session_are_missing() {
+        let (_s, link, _) = engine();
+        let loader = SampleLoader::new(link);
+        let source = SampleRef::Browser("voz.wav".to_owned());
+        let error = loader.load_now(&source, LoadOrigin::Preset).unwrap_err();
+        assert_eq!(error.kind, SampleErrorKind::NotFound);
+        assert!(matches!(loader.status(), SampleStatus::Missing { name } if name == "voz.wav"));
+        // FR-1463: el preset conserva su referencia aunque el sample falte.
+        assert_eq!(loader.source(), source);
+    }
+
+    #[test]
+    fn broken_browser_bytes_keep_the_previous_sample() {
+        let (_s, link, _) = engine();
+        let loader = SampleLoader::new(link);
+        let good = loader
+            .load_bytes("a.wav", &wav_bytes(48), LoadOrigin::Gui)
+            .unwrap();
+        let error = loader
+            .load_bytes("b.wav", b"no es un wav", LoadOrigin::Gui)
+            .unwrap_err();
+        assert_eq!(error.name, "b.wav");
+        assert!(matches!(loader.status(), SampleStatus::Failed { name, .. } if name == "b.wav"));
+        assert_eq!(loader.source(), good.source);
+        assert!(loader.current().is_some());
+    }
+
+    #[test]
+    fn browser_files_that_cannot_be_read_fail_without_losing_the_sample() {
+        let (_s, link, _) = engine();
+        let loader = SampleLoader::new(link);
+        let good = loader
+            .load_bytes("a.wav", &wav_bytes(48), LoadOrigin::Gui)
+            .unwrap();
+        loader.mark_loading();
+        assert!(matches!(loader.status(), SampleStatus::Loading));
+        let error = loader.fail_browser("x/grande.wav", SampleErrorKind::TooLarge, LoadOrigin::Gui);
+        assert_eq!(error.name, "grande.wav");
+        assert_eq!(error.kind, SampleErrorKind::TooLarge);
+        assert!(
+            matches!(loader.status(), SampleStatus::Failed { name, .. } if name == "grande.wav")
+        );
+        assert_eq!(loader.source(), good.source);
+    }
+
+    #[test]
+    fn the_session_keeps_only_the_newest_browser_samples() {
+        let (_s, link, _) = engine();
+        let loader = SampleLoader::new(link);
+        let names: Vec<String> = (0..=BROWSER_SAMPLE_SLOTS)
+            .map(|i| format!("{i}.wav"))
+            .collect();
+        for name in &names {
+            loader
+                .load_bytes(name, &wav_bytes(16), LoadOrigin::Gui)
+                .unwrap();
+        }
+        let oldest = SampleRef::Browser(names[0].clone());
+        let newest = SampleRef::Browser(names[BROWSER_SAMPLE_SLOTS].clone());
+        assert!(loader.load_now(&oldest, LoadOrigin::Gui).is_err());
+        assert!(loader.load_now(&newest, LoadOrigin::Gui).is_ok());
     }
 
     #[test]

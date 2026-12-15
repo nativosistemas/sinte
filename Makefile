@@ -89,8 +89,8 @@ package:
 windows:
 	scripts/build-windows.sh
 
-# Sinte en el navegador (specs 015 y 016): sitio estático en target/web, con una carpeta
-# por programa (osc/, drums/).
+# Sinte en el navegador (specs 015, 016 y 017): sitio estático en target/web, con una carpeta
+# por programa (osc/, drums/, sampler/).
 # Requiere el target wasm32-unknown-unknown y wasm-bindgen-cli (ver scripts/build-web.sh).
 web:
 	scripts/build-web.sh target/web

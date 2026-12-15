@@ -1,5 +1,6 @@
 //! Carga de samples desde el panel (FR-1417): botón LOAD con el diálogo nativo (`rfd`, research
 //! R8) y archivos soltados en la ventana. La carga en sí la hace `SampleLoader` en su hilo.
+//! En el navegador no hay rutas: el panel entrega el archivo a un [`BrowserFiles`] (spec 017).
 
 use sinte_preset::sampler::loader::{SampleLoader, SampleRef};
 use std::path::{Path, PathBuf};
@@ -14,6 +15,20 @@ impl SampleRequests for SampleLoader {
     fn request(&self, source: SampleRef) {
         Self::request(self, source);
     }
+}
+
+/// Archivos del navegador (spec 017): el panel no ve rutas ni lee el archivo; quien lo
+/// implementa (la raíz web) lo lee de forma asíncrona y llama a `SampleLoader::load_bytes`.
+pub trait BrowserFiles: Send {
+    /// Botón LOAD: abre el selector de archivos del navegador.
+    fn pick(&self);
+    /// Se soltó `file` sobre el panel.
+    fn dropped(&self, file: egui::DroppedFileHandle);
+}
+
+/// Último archivo soltado, tenga ruta o no (en el navegador solo hay nombre).
+pub fn last_dropped(files: &[egui::DroppedFileHandle]) -> Option<egui::DroppedFileHandle> {
+    files.last().cloned()
 }
 
 /// Mensaje si la ruta no es UTF-8: no se podría guardar en el preset.
@@ -49,8 +64,8 @@ pub fn pick_wav() -> Option<PathBuf> {
         .pick_file()
 }
 
-/// En el navegador no hay diálogo síncrono ni rutas de archivo: el sampler no forma parte
-/// de la versión web (spec 015), así que nunca hay archivo elegido.
+/// En el navegador no hay diálogo síncrono ni rutas de archivo: allí el panel usa
+/// [`BrowserFiles`] (spec 017) y esta función nunca elige nada.
 #[cfg(target_arch = "wasm32")]
 pub fn pick_wav() -> Option<PathBuf> {
     None
@@ -103,6 +118,14 @@ mod tests {
         );
         assert_eq!(last_dropped_path(&[dropped(None)]), None);
         assert_eq!(last_dropped_path(&[]), None);
+    }
+
+    #[test]
+    fn the_last_dropped_file_wins_even_without_a_path() {
+        let files = [dropped(Some("/a/uno.wav")), dropped(None)];
+        let last = last_dropped(&files).unwrap();
+        assert!(last.path().as_os_str().is_empty());
+        assert!(last_dropped(&[]).is_none());
     }
 
     #[cfg(unix)]

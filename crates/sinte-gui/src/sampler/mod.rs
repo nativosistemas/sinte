@@ -6,6 +6,7 @@ pub mod load;
 pub mod panels;
 
 pub use app::{SamplerApp, SamplerContext, SamplerSound};
+pub use load::BrowserFiles;
 
 /// Título de la ventana.
 pub const WINDOW_TITLE: &str = "Sinte Sampler";

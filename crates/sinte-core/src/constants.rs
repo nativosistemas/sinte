@@ -234,6 +234,11 @@ pub const MAX_SAMPLE_RATE_HZ: u32 = 192_000;
 pub const MAX_SAMPLE_FRAMES: u32 = MAX_SAMPLE_SECONDS * MAX_SAMPLE_RATE_HZ;
 /// Longitud máxima de la ruta de un sample guardada en un preset, en bytes (research R9).
 pub const MAX_SAMPLE_PATH_BYTES: usize = 4096;
+/// Samples que la versión web guarda en memoria durante la sesión, por nombre de archivo; al
+/// pasarse se olvida el más antiguo (spec 017, research R3).
+pub const BROWSER_SAMPLE_SLOTS: usize = 4;
+/// Longitud máxima del nombre de un sample cargado en el navegador, en bytes (spec 017).
+pub const MAX_BROWSER_SAMPLE_NAME_BYTES: usize = 255;
 /// Relación de velocidad mínima de reproducción (2⁻¹⁰, research R5).
 pub const MIN_PLAYBACK_RATIO: f64 = 1.0 / 1024.0;
 /// Relación de velocidad máxima de reproducción (2⁶, research R5).

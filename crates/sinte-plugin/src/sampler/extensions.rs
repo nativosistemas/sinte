@@ -176,6 +176,7 @@ impl EditorHost for SamplerMainThread<'_> {
                 .map(|dir| sinte_preset::sampler::sampler_library(&dir)),
             // FR-1454: dentro del DAW el sample se carga solo con LOAD.
             accept_drops: false,
+            browser_files: None,
         };
         Box::new(SamplerApp::new(context))
     }

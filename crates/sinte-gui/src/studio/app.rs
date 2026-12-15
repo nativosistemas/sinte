@@ -632,6 +632,7 @@ impl StudioApp {
                     .as_deref()
                     .map(sinte_preset::sampler::sampler_library),
                 accept_drops: true,
+                browser_files: None,
             }))),
         }
     }

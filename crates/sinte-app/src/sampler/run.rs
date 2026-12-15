@@ -73,6 +73,7 @@ pub fn play(args: &SamplerPlayArgs) -> anyhow::Result<()> {
         screenshot: args.play.screenshot.clone(),
         presets: crate::run::preset_library().and_then(|lib| lib.dir().map(sampler_library)),
         accept_drops: true,
+        browser_files: None,
     };
     sinte_gui::sampler::run(context).map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))?;
     drop(audio);

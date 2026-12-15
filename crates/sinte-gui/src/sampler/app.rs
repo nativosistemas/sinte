@@ -1,7 +1,7 @@
 //! Panel del sampler (spec 014). Solo conoce abstracciones de `sinte-core` (`SamplerShared`,
 //! `NoteSink`) y el `SampleLoader` de `sinte-preset`: lo usan la app `sinte-sampler` y el plugin.
 
-use super::load::{last_dropped_path, pick_wav, request_path};
+use super::load::{BrowserFiles, last_dropped, last_dropped_path, pick_wav, request_path};
 use super::panels::{amp, effects, filter, output, playback, sample};
 use crate::app::refresh_period;
 use crate::layout::Layout;
@@ -73,6 +73,8 @@ pub struct SamplerContext {
     pub presets: Option<SamplerLibrary>,
     /// `true` si se aceptan archivos arrastrados a la ventana (en el plugin no: FR-1454).
     pub accept_drops: bool,
+    /// Archivos del navegador (spec 017). Si hay, LOAD y soltar van por aquí y no por rutas.
+    pub browser_files: Option<Box<dyn BrowserFiles>>,
 }
 
 /// Panel del sampler.
@@ -121,8 +123,31 @@ impl SamplerApp {
         self.play.release_all(self.ctx.notes.as_mut());
     }
 
+    /// Cambia el puerto MIDI de la cabecera (la versión web conecta el MIDI después; spec 017).
+    pub fn set_midi_port(&mut self, port: Option<String>) {
+        self.ctx.midi_port = port;
+    }
+
     fn request(&mut self, path: &std::path::Path) {
         self.panel_error = request_path(self.ctx.loader.as_ref(), path).err();
+    }
+
+    fn take_dropped(&mut self, ui: &Ui) {
+        if let Some(files) = &self.ctx.browser_files {
+            if let Some(file) = ui.input(|i| last_dropped(&i.raw.dropped_files)) {
+                files.dropped(file);
+            }
+        } else if let Some(path) = ui.input(|i| last_dropped_path(&i.raw.dropped_files)) {
+            self.request(&path);
+        }
+    }
+
+    fn load_clicked(&mut self) {
+        if let Some(files) = &self.ctx.browser_files {
+            files.pick();
+        } else if let Some(path) = pick_wav() {
+            self.request(&path);
+        }
     }
 
     fn marks(&self) -> WaveMarks {
@@ -136,11 +161,8 @@ impl SamplerApp {
         let typing = self.presets.is_editing();
         self.play
             .handle_keyboard(ui, self.ctx.notes.as_mut(), typing);
-        let dropped = ui.input(|i| last_dropped_path(&i.raw.dropped_files));
-        if self.ctx.accept_drops
-            && let Some(path) = dropped
-        {
-            self.request(&path);
+        if self.ctx.accept_drops {
+            self.take_dropped(ui);
         }
         let status = self.ctx.loader.status();
         match &status {
@@ -172,8 +194,8 @@ impl SamplerApp {
             marks,
             self.panel_error,
         );
-        if load && let Some(path) = pick_wav() {
-            self.request(&path);
+        if load {
+            self.load_clicked();
         }
         let store = &shared.params;
         let frames = self.current.as_ref().map(|info| info.frames);

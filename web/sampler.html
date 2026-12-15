@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Sinte Sampler en el navegador (spec 017). scripts/build-web.sh lo copia como
+     sampler/index.html, junto al módulo que genera wasm-bindgen (sinte-sampler-web.js +
+     sinte-sampler-web_bg.wasm). -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinte Sampler</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sinte"></canvas>
+  <div id="cover">
+    <h1>Sinte Sampler</h1>
+    <p>Sampler con teclado. Carga un WAV con el botón LOAD o suéltalo sobre el panel; el archivo
+       no sale de tu equipo y solo se recuerda mientras la página está abierta. El navegador solo
+       deja sonar audio después de un clic. Toca con el teclado del ordenador o con un teclado
+       MIDI.</p>
+    <button id="start" type="button" disabled>Cargando…</button>
+    <p id="status" role="status"></p>
+    <p><a href="../">Otros programas de Sinte</a></p>
+    <noscript><p>Sinte necesita JavaScript y WebAssembly.</p></noscript>
+  </div>
+  <script type="module">
+    import init from "./sinte-sampler-web.js";
+    init().catch((error) => {
+      document.getElementById("status").textContent =
+        "No se pudo cargar Sinte (¿el navegador admite WebAssembly?).";
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

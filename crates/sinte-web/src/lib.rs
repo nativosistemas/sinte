@@ -1,14 +1,17 @@
 //! # sinte-web
 //!
-//! Los programas de Sinte en el navegador: Sinte Osc (spec 015) y Sinte Drums (spec 016). Es
+//! Los programas de Sinte en el navegador: Sinte Osc (spec 015), Sinte Drums (spec 016) y
+//! Sinte Sampler (spec 017). Es
 //! una tercera raíz de composición, como `sinte-app` y `sinte-plugin`: conecta los motores de
 //! `sinte-core` con Web Audio (vía `sinte-audio`), Web MIDI y el `localStorage` del navegador,
 //! y abre el mismo panel de `sinte-gui` en un `<canvas>`. Cada programa es un binario
-//! (`sinte-osc-web`, `sinte-drums-web`) con su propia página.
+//! (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`) con su propia página.
 //!
 //! Este módulo raíz es puro y se prueba en nativo; lo que habla con el navegador vive en
 //! [`web`] y solo se compila para `wasm32`.
 #![forbid(unsafe_code)]
+
+use sinte_core::constants::MAX_SAMPLE_FILE_BYTES;
 
 #[cfg(target_arch = "wasm32")]
 pub mod web;
@@ -20,6 +23,18 @@ pub const PRESET_KEY_PREFIX: &str = "sinte-osc/presets/";
 /// Prefijo de las claves de `localStorage` con los kits de usuario de Sinte Drums (FR-1604).
 /// Es distinto del de Sinte Osc: cada programa solo lista lo suyo.
 pub const DRUMS_KIT_KEY_PREFIX: &str = "sinte-drums/kits/";
+
+/// Prefijo de las claves de `localStorage` con los presets de usuario de Sinte Sampler
+/// (spec 017). Los WAV no se guardan: el preset solo nombra su sample.
+pub const SAMPLER_PRESET_KEY_PREFIX: &str = "sinte-sampler/presets/";
+
+/// `true` si un archivo de `size_bytes` (el `File.size` del navegador) se puede leer entero
+/// para cargarlo como sample: el límite es el mismo que en disco (`MAX_SAMPLE_FILE_BYTES`), y
+/// se comprueba antes de leerlo para no llenar la memoria del navegador.
+pub fn browser_file_fits(size_bytes: f64) -> bool {
+    let max = u32::try_from(MAX_SAMPLE_FILE_BYTES).map_or(f64::from(u32::MAX), f64::from);
+    size_bytes.is_finite() && (0.0..=max).contains(&size_bytes)
+}
 
 /// Mensaje de los binarios web cuando se ejecutan en nativo: solo funcionan en el navegador.
 pub fn native_hint(binary: &str) -> String {
@@ -95,6 +110,28 @@ mod tests {
         // Ningún prefijo contiene al otro: listar los presets de uno nunca ve los del otro.
         assert!(!DRUMS_KIT_KEY_PREFIX.starts_with(PRESET_KEY_PREFIX));
         assert!(!PRESET_KEY_PREFIX.starts_with(DRUMS_KIT_KEY_PREFIX));
+        let all = [
+            PRESET_KEY_PREFIX,
+            DRUMS_KIT_KEY_PREFIX,
+            SAMPLER_PRESET_KEY_PREFIX,
+        ];
+        for a in all {
+            for b in all {
+                assert!(a == b || !a.starts_with(b), "{a} contiene {b}");
+            }
+        }
+        assert!(SAMPLER_PRESET_KEY_PREFIX.ends_with('/'));
+    }
+
+    #[test]
+    fn browser_files_over_the_disk_limit_are_not_read() {
+        let max = 64.0 * 1024.0 * 1024.0;
+        assert!(browser_file_fits(0.0));
+        assert!(browser_file_fits(max));
+        assert!(!browser_file_fits(max + 1.0));
+        assert!(!browser_file_fits(-1.0));
+        assert!(!browser_file_fits(f64::NAN));
+        assert!(!browser_file_fits(f64::INFINITY));
     }
 
     #[test]

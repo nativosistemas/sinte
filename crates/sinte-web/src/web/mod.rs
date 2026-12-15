@@ -6,5 +6,6 @@ mod console;
 pub mod drums;
 mod midi;
 pub mod osc;
+pub mod sampler;
 mod start;
 mod storage;
