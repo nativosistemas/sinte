@@ -44,10 +44,12 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
+    # Sin macOS: GitHub cancelaba el job por falta de equipos macOS libres y dejaba los PR en rojo.
+    # macOS sigue siendo plataforma objetivo y release.yml sigue armando su paquete.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

@@ -1,13 +1,15 @@
 <!--
 Sync Impact Report
-- Version: 1.3.2 → 1.3.3 (PATCH: redacción)
+- Version: 1.3.3 → 1.3.4 (PATCH: redacción)
 - Principios modificados: ninguno
-- Secciones modificadas: Restricciones Técnicas (la plataforma web cubre también Sinte Studio)
-- Motivo: specs/018-web-studio
+- Secciones modificadas: Flujo de Trabajo y Quality Gates (el gate de build release corre en Linux y
+  Windows; macOS solo en el workflow de release)
+- Motivo: GitHub cancelaba el job `test` de macOS por falta de equipos y dejaba los PR en rojo
 - Plantillas revisadas: plan-template.md ✅, spec-template.md ✅, tasks-template.md ✅ (sin cambios)
 - TODOs pendientes: ninguno
 
 Historial
+- 1.3.3 (2026-12-15): la plataforma web cubre también Sinte Studio (specs/018-web-studio).
 - 1.3.2 (2026-12-15): la plataforma web cubre también Sinte Sampler (specs/017-web-sampler).
 - 1.3.1 (2026-12-15): la plataforma web cubre Sinte Osc y Sinte Drums (specs/016-web-drums).
 - 1.3.0 (2026-12-14): tercera raíz de composición `sinte-web` y plataforma web `wasm32` (specs/015-web-wasm).
@@ -153,7 +155,8 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
    `/speckit-clarify` si hay ambigüedades, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`
    y solo entonces `/speckit-implement`.
 2. Gates de CI (todos bloqueantes): formato, clippy, tests (unit + integración + e2e), doc-tests,
-   cobertura, `cargo-deny`, `cargo-audit`, escaneo de secretos, build release en Linux/Windows/macOS.
+   cobertura, `cargo-deny`, `cargo-audit`, escaneo de secretos, build release en Linux/Windows.
+   macOS sigue siendo plataforma objetivo, pero no es gate de CI: solo se compila al publicar una release.
 3. Las releases publican binarios con SBOM (CycloneDX) y checksums SHA-256.
 4. Dependabot mantiene actualizadas dependencias y acciones de GitHub.
 
@@ -166,4 +169,4 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
 - Toda revisión de código verifica el cumplimiento; la complejidad no justificada se rechaza.
 - Guía operativa para agentes: `CLAUDE.md` en la raíz del repositorio.
 
-**Version**: 1.3.3 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-15
+**Version**: 1.3.4 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-15
