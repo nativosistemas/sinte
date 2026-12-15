@@ -1,13 +1,14 @@
 <!--
 Sync Impact Report
-- Version: 1.3.1 → 1.3.2 (PATCH: redacción)
+- Version: 1.3.2 → 1.3.3 (PATCH: redacción)
 - Principios modificados: ninguno
-- Secciones modificadas: Restricciones Técnicas (la plataforma web cubre también Sinte Sampler)
-- Motivo: specs/017-web-sampler
+- Secciones modificadas: Restricciones Técnicas (la plataforma web cubre también Sinte Studio)
+- Motivo: specs/018-web-studio
 - Plantillas revisadas: plan-template.md ✅, spec-template.md ✅, tasks-template.md ✅ (sin cambios)
 - TODOs pendientes: ninguno
 
 Historial
+- 1.3.2 (2026-12-15): la plataforma web cubre también Sinte Sampler (specs/017-web-sampler).
 - 1.3.1 (2026-12-15): la plataforma web cubre Sinte Osc y Sinte Drums (specs/016-web-drums).
 - 1.3.0 (2026-12-14): tercera raíz de composición `sinte-web` y plataforma web `wasm32` (specs/015-web-wasm).
 - 1.2.0 (2026-11-14): excepción de `unsafe` para `sinte-plugin` y segunda raíz de composición (specs/008-plugin-clap-vst3).
@@ -143,8 +144,8 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
 - Plugin: CLAP con `clack`; VST3 con `clap-wrapper`; editor con `egui-baseview`.
 - Añadir una dependencia nueva requiere justificación en `research.md` y pasar `cargo-deny`.
 - Plataformas objetivo: Linux (ALSA/PulseAudio/PipeWire), Windows (WASAPI), macOS (CoreAudio) y,
-  para Sinte Osc, Sinte Drums y Sinte Sampler, navegadores con WebAssembly (`wasm32-unknown-unknown`,
-  Web Audio vía `cpal`, build con `wasm-bindgen-cli`).
+  para Sinte Osc, Sinte Drums, Sinte Sampler y Sinte Studio, navegadores con WebAssembly
+  (`wasm32-unknown-unknown`, Web Audio vía `cpal`, build con `wasm-bindgen-cli`).
 
 ## Flujo de Trabajo y Quality Gates
 
@@ -165,4 +166,4 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
 - Toda revisión de código verifica el cumplimiento; la complejidad no justificada se rechaza.
 - Guía operativa para agentes: `CLAUDE.md` en la raíz del repositorio.
 
-**Version**: 1.3.2 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-15
+**Version**: 1.3.3 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-15

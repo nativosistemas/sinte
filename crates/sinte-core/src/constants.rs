@@ -239,6 +239,13 @@ pub const MAX_SAMPLE_PATH_BYTES: usize = 4096;
 pub const BROWSER_SAMPLE_SLOTS: usize = 4;
 /// Longitud máxima del nombre de un sample cargado en el navegador, en bytes (spec 017).
 pub const MAX_BROWSER_SAMPLE_NAME_BYTES: usize = 255;
+/// Frecuencia de los WAV que exporta Sinte Studio en el navegador, como en escritorio (spec 018).
+pub const WEB_EXPORT_SAMPLE_RATE_HZ: u32 = 48_000;
+/// Cola tras el último clip al exportar en el navegador, en segundos (spec 018).
+pub const WEB_EXPORT_TAIL_SECONDS: u32 = 2;
+/// Duración máxima (canción + cola) de una exportación en el navegador, en segundos: el WAV se
+/// arma entero en memoria antes de descargarlo (spec 018, research R3).
+pub const WEB_EXPORT_MAX_SECONDS: u32 = 300;
 /// Relación de velocidad mínima de reproducción (2⁻¹⁰, research R5).
 pub const MIN_PLAYBACK_RATIO: f64 = 1.0 / 1024.0;
 /// Relación de velocidad máxima de reproducción (2⁶, research R5).

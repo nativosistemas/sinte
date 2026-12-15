@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Versión web de Sinte (specs 015, 016 y 017): compila los binarios web de `sinte-web` para wasm32
+# Versión web de Sinte (specs 015 a 018): compila los binarios web de `sinte-web` para wasm32
 # y genera con wasm-bindgen el sitio estático en OUT (por defecto target/web):
 #
 #   OUT/index.html          portada con la lista de programas
@@ -21,6 +21,7 @@ PROGRAMS=(
     "drums sinte-drums-web sinte-drums-256.png"
     # Sinte Sampler aún no tiene icono propio: usa el de Sinte, como en escritorio.
     "sampler sinte-sampler-web sinte-osc-256.png"
+    "studio sinte-studio-web sinte-studio-256.png"
 )
 
 # wasm-bindgen exige que la CLI y el crate tengan exactamente la misma versión.
