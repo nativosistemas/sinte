@@ -251,6 +251,10 @@ Sinte Osc (spec 015), Sinte Drums (spec 016), Sinte Sampler (spec 017) y Sinte S
 también corren en el navegador con WebAssembly, sin instalar nada: el mismo panel, el teclado de la
 computadora, MIDI si el navegador lo permite, presets o kits propios y proyectos del estudio.
 
+**Probarlo sin compilar**: el sitio se publica en GitHub Pages en cada push a `main` (spec 019), en
+<https://nativosistemas.github.io/sinte/>. Requisito del repositorio, una vez: **Settings → Pages →
+Source: «GitHub Actions»**; después el workflow **Pages** despliega solo (o a mano con **Run workflow**).
+
 Requisitos, una vez:
 
 ```bash
@@ -335,6 +339,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 016: Sinte Drums en el navegador | [specs/016-web-drums/spec.md](specs/016-web-drums/spec.md) |
 | Spec 017: Sinte Sampler en el navegador | [specs/017-web-sampler/spec.md](specs/017-web-sampler/spec.md) |
 | Spec 018: Sinte Studio en el navegador | [specs/018-web-studio/spec.md](specs/018-web-studio/spec.md) |
+| Spec 019: Sinte en el navegador publicado en GitHub Pages | [specs/019-web-pages/spec.md](specs/019-web-pages/spec.md) |
 | Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
 | Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
 | Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |
