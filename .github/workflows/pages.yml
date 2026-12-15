@@ -1,0 +1,64 @@
+# Sinte en el navegador publicado en GitHub Pages (spec 019): en cada push a main se arma el sitio de
+# `make web` (portada, osc/, drums/, sampler/ y studio/) y se despliega. En un PR que cambia este
+# workflow o el script del sitio solo se arma y se sube el artefacto, sin desplegar.
+# Requisito del repositorio (una vez): Settings → Pages → Source: «GitHub Actions».
+# Acciones fijadas por SHA de commit (el comentario indica la versión), como en ci.yml.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/pages.yml
+      - scripts/build-web.sh
+      - scripts/check-web-paths.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un solo despliegue a la vez; uno en curso no se cancela para no dejar el sitio a medias.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with: { toolchain: "1.99.1", targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Versión de wasm-bindgen fijada en Cargo.lock
+        id: bindgen
+        run: echo "version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with: { tool: "wasm-bindgen@${{ steps.bindgen.outputs.version }}" }
+      - run: scripts/build-web.sh target/web
+      - name: El sitio solo usa rutas relativas (vive en /sinte/, no en la raíz del dominio)
+        run: scripts/check-web-paths.sh target/web
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with: { path: target/web }
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

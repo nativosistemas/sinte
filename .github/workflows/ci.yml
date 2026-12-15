@@ -129,6 +129,7 @@ jobs:
         with: { tool: "wasm-bindgen@${{ steps.bindgen.outputs.version }}" }
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p sinte-web -- -D warnings
       - run: scripts/build-web.sh target/web
+      - run: scripts/check-web-paths.sh target/web   # spec 019: rutas relativas para GitHub Pages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sinte-web, path: target/web }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
