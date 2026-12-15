@@ -1,6 +1,6 @@
 [package]
 name = "sinte-web"
-description = "Sinte Osc en el navegador: WebAssembly con Web Audio, Web MIDI y presets en el navegador (spec 015)"
+description = "Sinte en el navegador: WebAssembly con Web Audio, Web MIDI y presets en el navegador (specs 015 y 016)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,11 @@ publish.workspace = true
 [[bin]]
 name = "sinte-osc-web"
 path = "src/main.rs"
+
+# Sinte Drums en el navegador (spec 016).
+[[bin]]
+name = "sinte-drums-web"
+path = "src/bin/sinte-drums-web.rs"
 
 [dependencies]
 sinte-core.workspace = true

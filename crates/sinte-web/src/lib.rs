@@ -1,9 +1,10 @@
 //! # sinte-web
 //!
-//! Sinte Osc en el navegador (spec 015). Es una tercera raíz de composición, como
-//! `sinte-app` y `sinte-plugin`: conecta el motor de `sinte-core` con Web Audio (vía
-//! `sinte-audio`), Web MIDI y el `localStorage` del navegador, y abre el mismo panel de
-//! `sinte-gui` en un `<canvas>`.
+//! Los programas de Sinte en el navegador: Sinte Osc (spec 015) y Sinte Drums (spec 016). Es
+//! una tercera raíz de composición, como `sinte-app` y `sinte-plugin`: conecta los motores de
+//! `sinte-core` con Web Audio (vía `sinte-audio`), Web MIDI y el `localStorage` del navegador,
+//! y abre el mismo panel de `sinte-gui` en un `<canvas>`. Cada programa es un binario
+//! (`sinte-osc-web`, `sinte-drums-web`) con su propia página.
 //!
 //! Este módulo raíz es puro y se prueba en nativo; lo que habla con el navegador vive en
 //! [`web`] y solo se compila para `wasm32`.
@@ -15,6 +16,18 @@ pub mod web;
 /// Prefijo de las claves de `localStorage` con los presets de usuario de Sinte Osc. El
 /// nombre del preset va detrás, ya validado como en disco (FR-1507).
 pub const PRESET_KEY_PREFIX: &str = "sinte-osc/presets/";
+
+/// Prefijo de las claves de `localStorage` con los kits de usuario de Sinte Drums (FR-1604).
+/// Es distinto del de Sinte Osc: cada programa solo lista lo suyo.
+pub const DRUMS_KIT_KEY_PREFIX: &str = "sinte-drums/kits/";
+
+/// Mensaje de los binarios web cuando se ejecutan en nativo: solo funcionan en el navegador.
+pub fn native_hint(binary: &str) -> String {
+    format!(
+        "{binary} solo funciona en el navegador. Constrúyelo con `make web` \
+         (scripts/build-web.sh) y abre target/web/index.html con un servidor local."
+    )
+}
 
 /// Texto de la cabecera para las entradas MIDI conectadas: ninguna ⇒ `None` («Sin MIDI»),
 /// una ⇒ su nombre, varias ⇒ la primera y cuántas más hay (FR-1505).
@@ -73,5 +86,21 @@ mod tests {
     fn preset_keys_are_namespaced() {
         assert!(PRESET_KEY_PREFIX.ends_with('/'));
         assert!(PRESET_KEY_PREFIX.starts_with("sinte-osc"));
+    }
+
+    #[test]
+    fn each_program_keeps_its_own_keys() {
+        assert!(DRUMS_KIT_KEY_PREFIX.ends_with('/'));
+        assert!(DRUMS_KIT_KEY_PREFIX.starts_with("sinte-drums"));
+        // Ningún prefijo contiene al otro: listar los presets de uno nunca ve los del otro.
+        assert!(!DRUMS_KIT_KEY_PREFIX.starts_with(PRESET_KEY_PREFIX));
+        assert!(!PRESET_KEY_PREFIX.starts_with(DRUMS_KIT_KEY_PREFIX));
+    }
+
+    #[test]
+    fn native_hint_names_the_binary_and_the_build_command() {
+        let hint = native_hint("sinte-drums-web");
+        assert!(hint.starts_with("sinte-drums-web "));
+        assert!(hint.contains("make web"));
     }
 }

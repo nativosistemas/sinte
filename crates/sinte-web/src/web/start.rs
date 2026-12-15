@@ -1,21 +1,15 @@
-//! Arranque en el navegador. Los navegadores solo dejan sonar audio después de un gesto del
-//! usuario, así que el audio, el MIDI y el panel se crean dentro del clic en «Empezar»
-//! (FR-1502). Hasta entonces la página muestra la portada de `web/index.html`.
+//! Arranque en el navegador, común a todos los programas. Los navegadores solo dejan sonar
+//! audio después de un gesto del usuario, así que el audio, el MIDI y el panel se crean dentro
+//! del clic en «Empezar» (FR-1502). Hasta entonces la página muestra su portada.
 
-use super::app::WebApp;
-use super::{console, midi, storage};
-use sinte_audio::{AudioOutput, StreamRequest, start_output_requested};
-use sinte_core::constants::EVENT_QUEUE_CAPACITY;
-use sinte_core::{Engine, EngineMetrics, EventConsumer, ParamStore, event_queue};
-use sinte_gui::{GuiContext, SinteApp};
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::sync::Arc;
+use super::app::{Panel, WebApp};
+use super::{console, midi};
+use sinte_audio::{AudioError, AudioOutput};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Document, HtmlButtonElement, HtmlCanvasElement, HtmlElement};
 
-/// Id del `<canvas>` del panel en `web/index.html`.
+/// Id del `<canvas>` del panel en la página.
 const CANVAS_ID: &str = "sinte";
 /// Id del botón «Empezar».
 const START_BUTTON_ID: &str = "start";
@@ -24,13 +18,15 @@ const COVER_ID: &str = "cover";
 /// Id de la línea de estado de la portada.
 const STATUS_ID: &str = "status";
 
-/// Punto de entrada: deja el botón «Empezar» listo para arrancar todo con el clic.
-pub fn main() {
+/// Punto de entrada de un programa: deja el botón «Empezar» listo para llamar a `launch`
+/// con el clic. `program` es el nombre corto del programa en los logs (`osc`, `drums`…).
+pub fn boot(program: &'static str, launch: fn(&Document)) {
     console::init();
     tracing::info!(
         event = "app_started",
         version = env!("CARGO_PKG_VERSION"),
-        command = "web"
+        command = "web",
+        program,
     );
     let Some(document) = web_sys::window().and_then(|w| w.document()) else {
         return;
@@ -39,7 +35,7 @@ pub fn main() {
         show_status(&document, "Falta el botón de inicio en la página.");
         return;
     };
-    let on_click = Closure::once(move || start(&document));
+    let on_click = Closure::once(move || launch(&document));
     button.set_onclick(Some(on_click.as_ref().unchecked_ref()));
     on_click.forget();
     button.set_disabled(false);
@@ -56,55 +52,26 @@ fn show_status(document: &Document, text: &str) {
     }
 }
 
-/// Crea motor, audio, MIDI y panel. Se llama dentro del clic (gesto del usuario).
-fn start(document: &Document) {
-    let Some(canvas) = element::<HtmlCanvasElement>(document, CANVAS_ID) else {
+/// Lienzo del panel, o `None` (con el aviso en la portada) si la página no lo tiene.
+pub fn canvas(document: &Document) -> Option<HtmlCanvasElement> {
+    let canvas = element::<HtmlCanvasElement>(document, CANVAS_ID);
+    if canvas.is_none() {
         show_status(document, "Falta el lienzo del panel en la página.");
-        return;
-    };
-    let metrics = Arc::new(EngineMetrics::new());
-    let params = Arc::new(ParamStore::new());
-    let (gui_tx, gui_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
-    let (midi_tx, midi_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
-
-    let audio = start_audio(&params, vec![gui_rx, midi_rx], &metrics);
-    let midi_ports = Rc::new(RefCell::new(Vec::new()));
-    midi::connect(midi_tx, Rc::clone(&midi_ports));
-
-    let context = GuiContext {
-        params,
-        notes: Box::new(gui_tx),
-        metrics,
-        audio_device: audio.as_ref().map(|output| {
-            let info = output.info();
-            crate::audio_label(&info.device, info.sample_rate.hz())
-        }),
-        midi_port: None,
-        screenshot: None,
-        presets: storage::preset_library(),
-    };
-    hide_cover(document);
-    run_panel(document.clone(), canvas, context, midi_ports, audio);
+    }
+    canvas
 }
 
-/// Abre Web Audio en este mismo gesto. Sin audio la app sigue («Sin audio», FR-013).
-fn start_audio(
-    params: &Arc<ParamStore>,
-    consumers: Vec<EventConsumer>,
-    metrics: &Arc<EngineMetrics>,
-) -> Option<AudioOutput> {
+/// Semilla del motor a partir del reloj del navegador (como `live_seed` en escritorio).
+pub fn seed() -> u64 {
     let nanos = web_time::SystemTime::now()
         .duration_since(web_time::UNIX_EPOCH)
         .ok()
         .map(|elapsed| elapsed.as_nanos());
-    let seed = crate::seed_from_nanos(nanos);
-    let started = start_output_requested(
-        Arc::clone(params),
-        consumers,
-        Arc::clone(metrics),
-        StreamRequest::WEB,
-        |sample_rate| Engine::new(sample_rate, seed),
-    );
+    crate::seed_from_nanos(nanos)
+}
+
+/// Registra el resultado de abrir Web Audio. Sin audio la app sigue («Sin audio», FR-013).
+pub fn audio_or_log(started: Result<AudioOutput, AudioError>) -> Option<AudioOutput> {
     match started {
         Ok(output) => {
             let info = output.info();
@@ -125,20 +92,27 @@ fn start_audio(
     }
 }
 
-fn hide_cover(document: &Document) {
+/// Texto de la cabecera para el audio abierto, como en escritorio.
+pub fn audio_label(audio: Option<&AudioOutput>) -> Option<String> {
+    audio.map(|output| {
+        let info = output.info();
+        crate::audio_label(&info.device, info.sample_rate.hz())
+    })
+}
+
+/// Oculta la portada y arranca `eframe` en el `<canvas>` con el panel que crea `make_panel`
+/// (ya con el tema aplicado). Le da el foco al lienzo para el teclado de la computadora.
+pub fn run_panel<P: Panel + 'static>(
+    document: &Document,
+    canvas: HtmlCanvasElement,
+    midi_ports: midi::PortNames,
+    audio: Option<AudioOutput>,
+    make_panel: impl FnOnce() -> P + 'static,
+) {
     if let Some(cover) = element::<HtmlElement>(document, COVER_ID) {
         let _ = cover.style().set_property("display", "none");
     }
-}
-
-/// Arranca `eframe` en el `<canvas>` y le da el foco para el teclado de la computadora.
-fn run_panel(
-    document: Document,
-    canvas: HtmlCanvasElement,
-    context: GuiContext,
-    midi_ports: midi::PortNames,
-    audio: Option<AudioOutput>,
-) {
+    let document = document.clone();
     let focus = canvas.clone();
     wasm_bindgen_futures::spawn_local(async move {
         let runner = eframe::WebRunner::new();
@@ -148,8 +122,7 @@ fn run_panel(
                 eframe::WebOptions::default(),
                 Box::new(move |cc| {
                     sinte_gui::theme::apply(&cc.egui_ctx);
-                    let panel = SinteApp::new(context);
-                    Ok(Box::new(WebApp::new(panel, midi_ports, audio)))
+                    Ok(Box::new(WebApp::new(make_panel(), midi_ports, audio)))
                 }),
             )
             .await;
