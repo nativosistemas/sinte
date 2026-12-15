@@ -9,7 +9,7 @@ Cuatro programas de música escritos en Rust, más un plugin para DAW:
 | **Sinte Sampler** | `sinte-sampler` | Sampler: carga un WAV y tócalo por todo el teclado, con ADSR, filtro y efectos |
 | **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte, Sinte Drums y Sinte Sampler, grábalas y exporta a WAV |
 | **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte», «Sinte Drums» y «Sinte Sampler» dentro de un DAW |
-| **Sinte web** | `sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web` | Sinte Osc, Sinte Drums y Sinte Sampler en el navegador, con WebAssembly ([ver abajo](#sinte-en-el-navegador)) |
+| **Sinte web** | `sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web` | Sinte Osc, Drums, Sampler y Studio en el navegador, con WebAssembly ([ver abajo](#sinte-en-el-navegador)) |
 
 ## Descargar
 
@@ -247,9 +247,9 @@ DLL de la cadena de compilación. Los binarios oficiales de cada release se comp
 
 ## Sinte en el navegador
 
-Sinte Osc (spec 015), Sinte Drums (spec 016) y Sinte Sampler (spec 017) también corren en el navegador
-con WebAssembly, sin instalar nada: el mismo panel, el teclado de la computadora, MIDI si el navegador lo
-permite y presets o kits propios.
+Sinte Osc (spec 015), Sinte Drums (spec 016), Sinte Sampler (spec 017) y Sinte Studio (spec 018)
+también corren en el navegador con WebAssembly, sin instalar nada: el mismo panel, el teclado de la
+computadora, MIDI si el navegador lo permite, presets o kits propios y proyectos del estudio.
 
 Requisitos, una vez:
 
@@ -261,30 +261,35 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked   # la versión de was
 Construir y abrir:
 
 ```bash
-make web                                   # sitio estático en target/web: portada, osc/, drums/ y sampler/
+make web                                   # sitio estático en target/web: portada, osc/, drums/, sampler/ y studio/
 python3 -m http.server -d target/web 8080  # cualquier servidor estático vale
 ```
 
 Abre <http://localhost:8080>, elige un programa y pulsa **Empezar** (los navegadores solo dejan sonar
 audio después de un clic). No funciona abriendo los `index.html` como archivo (`file://`). El CI publica
 en cada PR el sitio entero como artefacto `sinte-web` y cada programa por separado (`sinte-osc-web`,
-`sinte-drums-web`, `sinte-sampler-web`).
+`sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`).
 
 - **Navegadores**: Chrome, Edge, Firefox y Safari de escritorio actuales (hacen falta WebAssembly,
   WebGL y Web Audio).
 - **MIDI**: con Web MIDI (Chrome, Edge, Firefox), el navegador pide permiso al empezar; todas las
   entradas tocan el programa y se pueden conectar o desconectar sin recargar. No se pide acceso a SysEx.
 - **Presets y kits**: los de fábrica, más los tuyos, que se guardan en el almacenamiento del navegador
-  (`localStorage`, claves `sinte-osc/presets/<nombre>`, `sinte-drums/kits/<nombre>` y
-  `sinte-sampler/presets/<nombre>`). Son del navegador y del sitio donde los guardaste: borrar los datos
+  (`localStorage`, claves `sinte-osc/presets/<nombre>`, `sinte-drums/kits/<nombre>`,
+  `sinte-sampler/presets/<nombre>` y, para los proyectos del estudio, `sinte-studio/projects/<nombre>`).
+  Las pistas del estudio usan los mismos presets y kits que los otros programas. Son del navegador y del sitio donde los guardaste: borrar los datos
   del sitio los borra.
 - **Samples (Sinte Sampler)**: el botón LOAD abre el selector de archivos del navegador, o suelta un WAV
   sobre el panel. Se valida igual que en escritorio (64 MiB y 60 s como máximo). El archivo no sale del
   equipo y solo se recuerda mientras la página está abierta (los últimos 4): un preset propio guarda el
   nombre del sample, y al reabrir la página hay que volver a cargarlo (el panel lo muestra como que
   falta).
-- **Limitaciones**: Sinte Studio sigue siendo de escritorio; sin render a WAV; el audio
-  se agenda desde la página, así que con la pestaña en segundo plano puede cortarse.
+- **Exportar (Sinte Studio)**: EXPORT descarga la canción como WAV de 48 kHz con el nombre del
+  proyecto. Se calcula en la página (el panel espera unos segundos y el audio en vivo puede cortarse
+  mientras tanto) y se arma en memoria, así que la canción más 2 s de cola puede durar como mucho 5
+  minutos.
+- **Limitaciones**: sin el comando `render` de la línea de comandos; el audio se agenda desde la
+  página, así que con la pestaña en segundo plano puede cortarse.
 
 ## Arquitectura
 
@@ -301,7 +306,7 @@ monitor (no-RT)      teclado → NoteSink
    │ raíz de composición│              el DAW hace de backend de audio y de ventana
    │ CLI, logging, WAV  │
    └──── sinte-web ─────┘   raíz de composición del navegador (wasm32):
-                            Web Audio, Web MIDI, presets en localStorage
+                            Web Audio, Web MIDI, presets y proyectos en localStorage
 ```
 
 Hilos: **GUI** (main) · **audio** (cpal, tiempo real) · **MIDI** (midir) · **monitor** (logs de métricas).
@@ -329,6 +334,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 015: Sinte Osc en el navegador | [specs/015-web-wasm/spec.md](specs/015-web-wasm/spec.md) |
 | Spec 016: Sinte Drums en el navegador | [specs/016-web-drums/spec.md](specs/016-web-drums/spec.md) |
 | Spec 017: Sinte Sampler en el navegador | [specs/017-web-sampler/spec.md](specs/017-web-sampler/spec.md) |
+| Spec 018: Sinte Studio en el navegador | [specs/018-web-studio/spec.md](specs/018-web-studio/spec.md) |
 | Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
 | Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
 | Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |

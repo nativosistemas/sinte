@@ -1,5 +1,5 @@
 //! Presets de usuario en el `localStorage` del navegador (FR-1506 – FR-1508; kits de Sinte
-//! Drums en la spec 016).
+//! Drums en la spec 016, proyectos de Sinte Studio en la 018).
 
 use sinte_preset::text_store::TextStore;
 use sinte_preset::{PresetError, PresetFormat, PresetLibraryOf};
@@ -45,18 +45,23 @@ impl TextStore for LocalStorage {
     }
 }
 
-/// Biblioteca de presets de usuario en `localStorage`, con las claves `prefix` + nombre, o
-/// `None` si el navegador no da almacenamiento (modo privado estricto, almacenamiento
-/// desactivado): entonces solo hay presets de fábrica.
-pub fn library<F: PresetFormat>(prefix: &str) -> Option<PresetLibraryOf<F>> {
+/// `localStorage` como almacén de texto para las claves que empiezan por `prefix`, o `None` si
+/// el navegador no da almacenamiento (modo privado estricto, almacenamiento desactivado).
+pub fn store(prefix: &str) -> Option<Arc<dyn TextStore>> {
     match storage() {
         Ok(_) => {
             tracing::info!(event = "preset_store", store = "localStorage", prefix);
-            Some(PresetLibraryOf::in_store(Arc::new(LocalStorage), prefix))
+            Some(Arc::new(LocalStorage))
         }
         Err(error) => {
             tracing::warn!(event = "preset_dir_unavailable", reason = %error);
             None
         }
     }
+}
+
+/// Biblioteca de presets de usuario en `localStorage`, con las claves `prefix` + nombre, o
+/// `None` si no hay almacenamiento: entonces solo hay presets de fábrica.
+pub fn library<F: PresetFormat>(prefix: &str) -> Option<PresetLibraryOf<F>> {
+    store(prefix).map(|store| PresetLibraryOf::in_store(store, prefix))
 }

@@ -4,8 +4,10 @@
 mod app;
 mod console;
 pub mod drums;
+mod files;
 mod midi;
 pub mod osc;
 pub mod sampler;
 mod start;
 mod storage;
+pub mod studio;

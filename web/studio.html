@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- Sinte Studio en el navegador (spec 018). scripts/build-web.sh lo copia como
+     studio/index.html, junto al módulo que genera wasm-bindgen (sinte-studio-web.js +
+     sinte-studio-web_bg.wasm). -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinte Studio</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sinte"></canvas>
+  <div id="cover">
+    <h1>Sinte Studio</h1>
+    <p>Estudio de hasta ocho pistas de Sinte, Drums y Sampler: graba, mezcla y descarga la
+       canción en WAV con EXPORT. Los proyectos se guardan en este navegador; los WAV que
+       cargues en pistas SAMPLER solo se recuerdan mientras la página está abierta. El
+       navegador solo deja sonar audio después de un clic. Toca con el teclado del ordenador o
+       con un teclado MIDI.</p>
+    <button id="start" type="button" disabled>Cargando…</button>
+    <p id="status" role="status"></p>
+    <p><a href="../">Otros programas de Sinte</a></p>
+    <noscript><p>Sinte necesita JavaScript y WebAssembly.</p></noscript>
+  </div>
+  <script type="module">
+    import init from "./sinte-studio-web.js";
+    init().catch((error) => {
+      document.getElementById("status").textContent =
+        "No se pudo cargar Sinte (¿el navegador admite WebAssembly?).";
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

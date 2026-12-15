@@ -14,7 +14,7 @@ use crate::keyboard::{KeyAction, KeyboardState};
 use crate::layout::Layout;
 use crate::layout::studio::{CANVAS_H, CANVAS_W, EDITOR, STATUS_X};
 use crate::panels::header::{self, Brand};
-use crate::sampler::{SamplerApp, SamplerContext};
+use crate::sampler::{BrowserFiles, SamplerApp, SamplerContext};
 use crate::screenshot::ScreenshotPlan;
 use crate::theme::{ACCENT_LFO, BG};
 use crate::widgets::meter::MeterBallistics;
@@ -22,9 +22,12 @@ use egui::{Event, Ui};
 use sinte_core::constants::{DRUM_SEQ_VELOCITY, STUDIO_MAX_TRACKS};
 use sinte_core::studio::{RecorderConsumer, SongSender, StudioShared, TrackIndex, TrackKind};
 use sinte_core::{Note, NoteEvent, NoteSink, QueueFull};
+use sinte_preset::PresetLibrary;
+use sinte_preset::drums::{DrumKitLibrary, drum_library};
 use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader, SampleRef, SampleStatus};
+use sinte_preset::sampler::{SamplerLibrary, sampler_library};
 use sinte_preset::studio::{Project, ProjectLibrary, project_library};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
@@ -42,9 +45,41 @@ const CONFIRM_SECONDS: f64 = 3.0;
 /// Segundos entre comprobaciones de «cambios sin guardar».
 const DIRTY_CHECK_SECONDS: f64 = 0.5;
 
-/// Exporta un proyecto a un WAV (lo inyecta la app; corre en un hilo aparte). Devuelve el
-/// mensaje para el usuario.
-pub type Exporter = Arc<dyn Fn(Project, PathBuf) -> Result<String, String> + Send + Sync>;
+/// Exporta un proyecto a un WAV (lo inyecta la app: a un archivo junto al proyecto en el
+/// escritorio, a una descarga en el navegador). Corre en un hilo aparte si la plataforma lo
+/// permite y, si no, en el de la GUI (spec 018). Devuelve el mensaje para el usuario.
+pub type Exporter = Arc<dyn Fn(Project) -> Result<String, String> + Send + Sync>;
+
+/// Crea el acceso a archivos del navegador del editor de una pista SAMPLER (spec 018); `None`
+/// en el escritorio, donde se usan el diálogo nativo y las rutas.
+pub type BrowserFilesFactory =
+    Arc<dyn Fn(&Arc<SampleLoader>) -> Box<dyn BrowserFiles> + Send + Sync>;
+
+/// Bibliotecas que usan el estudio y sus editores incrustados. Cada una es opcional: sin ella,
+/// su barra muestra solo lo de fábrica.
+#[derive(Debug, Clone, Default)]
+pub struct StudioLibraries {
+    /// Presets de las pistas SINTE.
+    pub synth: Option<PresetLibrary>,
+    /// Kits de las pistas DRUMS.
+    pub drums: Option<DrumKitLibrary>,
+    /// Presets de las pistas SAMPLER.
+    pub sampler: Option<SamplerLibrary>,
+    /// Proyectos del estudio.
+    pub projects: Option<ProjectLibrary>,
+}
+
+impl StudioLibraries {
+    /// Las cuatro bibliotecas dentro del directorio de presets del escritorio (`None`: ninguna).
+    pub fn in_dir(presets_dir: Option<&Path>) -> Self {
+        presets_dir.map_or_else(Self::default, |dir| Self {
+            synth: Some(PresetLibrary::new(dir)),
+            drums: Some(drum_library(dir)),
+            sampler: Some(sampler_library(dir)),
+            projects: Some(project_library(dir)),
+        })
+    }
+}
 
 /// Destino de notas compartido por el estudio y sus paneles incrustados. El `Mutex` solo lo toman
 /// hilos de la GUI; el audio lee la cola `rtrb` que hay detrás, sin locks.
@@ -80,10 +115,12 @@ pub struct StudioContext {
     pub midi_port: Option<String>,
     /// Si se indica, captura la ventana en este archivo PPM y cierra (smoke test).
     pub screenshot: Option<PathBuf>,
-    /// Directorio de presets (de él cuelgan kits y proyectos); `None`: solo fábrica.
-    pub presets_dir: Option<PathBuf>,
+    /// Bibliotecas de presets, kits y proyectos.
+    pub libraries: StudioLibraries,
     /// Exportador a WAV.
     pub exporter: Option<Exporter>,
+    /// Acceso a archivos del navegador para los editores SAMPLER (`None` en el escritorio).
+    pub browser_files: Option<BrowserFilesFactory>,
     /// Proyecto que se abre al arrancar.
     pub project: Option<Project>,
     /// Un cargador de samples por ranura (pistas SAMPLER, spec 014), conectado ya a su motor
@@ -130,8 +167,9 @@ pub struct StudioApp {
     notes: SharedSink,
     audio_device: Option<String>,
     midi_port: Option<String>,
-    presets_dir: Option<PathBuf>,
+    libraries: StudioLibraries,
     exporter: Option<Exporter>,
+    browser_files: Option<BrowserFilesFactory>,
     export_rx: Option<mpsc::Receiver<Result<String, String>>>,
     session: Session,
     arrange: ArrangeState,
@@ -159,7 +197,7 @@ impl std::fmt::Debug for StudioApp {
 impl StudioApp {
     /// Crea el estudio (y abre el proyecto inicial, si hay).
     pub fn new(ctx: StudioContext) -> Self {
-        let library = ctx.presets_dir.as_deref().map(project_library);
+        let library = ctx.libraries.projects.clone();
         let mut app = Self {
             shared: ctx.shared,
             songs: ctx.songs,
@@ -167,8 +205,9 @@ impl StudioApp {
             notes: SharedSink::new(ctx.notes),
             audio_device: ctx.audio_device,
             midi_port: ctx.midi_port,
-            presets_dir: ctx.presets_dir,
+            libraries: ctx.libraries,
             exporter: ctx.exporter,
+            browser_files: ctx.browser_files,
             export_rx: None,
             session: Session::default(),
             arrange: ArrangeState::default(),
@@ -190,6 +229,19 @@ impl StudioApp {
         let name = (!project.name.is_empty()).then(|| project.name.clone());
         app.apply_project(project, name);
         app
+    }
+
+    /// Cambia el puerto MIDI que muestran la cabecera y los editores (el navegador lo conoce
+    /// después de arrancar, spec 018).
+    pub fn set_midi_port(&mut self, port: Option<String>) {
+        for (_, editor) in self.editors.iter_mut().flatten() {
+            match editor {
+                Editor::Sinte(app) => app.set_midi_port(port.clone()),
+                Editor::Drums(app) => app.set_midi_port(port.clone()),
+                Editor::Sampler(app) => app.set_midi_port(port.clone()),
+            }
+        }
+        self.midi_port = port;
     }
 
     fn send(&mut self, event: NoteEvent) {
@@ -314,7 +366,10 @@ impl StudioApp {
         };
         match result {
             Ok(path) => {
-                tracing::info!(event = "studio_project_saved", name = %name, path = %path.display());
+                let path = path
+                    .as_deref()
+                    .map_or_else(|| "navegador".into(), |p| p.display().to_string());
+                tracing::info!(event = "studio_project_saved", name = %name, path = %path);
                 self.project_bar.refresh();
                 self.project_bar.choose(Some(&name));
                 self.project_bar
@@ -328,35 +383,46 @@ impl StudioApp {
     }
 
     fn export(&mut self, now: f64) {
-        let Some(name) = self.project_name.clone() else {
+        if self.project_name.is_none() {
             self.project_bar
                 .report(now, "Guarda el proyecto (SAVE) antes de exportar", true);
             return;
-        };
+        }
         if self.session.arrangement().is_empty() {
             self.project_bar
                 .report(now, "No hay clips que exportar", true);
             return;
         }
-        let (Some(exporter), Some(Ok(path))) = (
-            self.exporter.clone(),
-            self.library().map(|l| l.wav_path_for(&name)),
-        ) else {
+        let Some(exporter) = self.exporter.clone() else {
             return;
         };
         let project = self.capture();
         let (tx, rx) = mpsc::channel();
-        let spawned = std::thread::Builder::new()
-            .name("studio-export".to_owned())
-            .spawn(move || {
-                let _ = tx.send(exporter(project, path));
-            });
-        match spawned {
-            Ok(_) => {
-                self.export_rx = Some(rx);
-                self.project_bar.report(now, "Exportando…", false);
+        let background = {
+            let exporter = Arc::clone(&exporter);
+            let project = project.clone();
+            std::thread::Builder::new()
+                .name("studio-export".to_owned())
+                .spawn(move || {
+                    let _ = tx.send(exporter(project));
+                })
+        };
+        if background.is_ok() {
+            self.export_rx = Some(rx);
+            self.project_bar.report(now, "Exportando…", false);
+        } else {
+            // Sin hilos (navegador, spec 018): se exporta aquí mismo; la GUI espera.
+            self.finish_export(exporter(project), now);
+        }
+    }
+
+    fn finish_export(&mut self, result: Result<String, String>, now: f64) {
+        match result {
+            Ok(message) => self.project_bar.report(now, message, false),
+            Err(error) => {
+                tracing::error!(event = "studio_export_failed", reason = %error);
+                self.project_bar.report(now, error, true);
             }
-            Err(error) => self.project_bar.report(now, error.to_string(), true),
         }
     }
 
@@ -365,13 +431,7 @@ impl StudioApp {
         match rx.try_recv() {
             Ok(result) => {
                 self.export_rx = None;
-                match result {
-                    Ok(message) => self.project_bar.report(now, message, false),
-                    Err(error) => {
-                        tracing::error!(event = "studio_export_failed", reason = %error);
-                        self.project_bar.report(now, error, true);
-                    }
-                }
+                self.finish_export(result, now);
             }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => self.export_rx = None,
@@ -593,6 +653,9 @@ impl StudioApp {
     fn build_editor(&self, track: TrackIndex, kind: TrackKind) -> Editor {
         let slot = self.shared.slot(track);
         let notes: Box<dyn NoteSink + Send> = Box::new(self.notes.clone());
+        let loader = self
+            .loader(track)
+            .map_or_else(|| Arc::new(SampleLoader::detached()), Arc::clone);
         match kind {
             TrackKind::Sinte => Editor::Sinte(Box::new(SinteApp::new(GuiContext {
                 params: Arc::clone(&slot.synth),
@@ -601,10 +664,7 @@ impl StudioApp {
                 audio_device: self.audio_device.clone(),
                 midi_port: self.midi_port.clone(),
                 screenshot: None,
-                presets: self
-                    .presets_dir
-                    .clone()
-                    .map(sinte_preset::PresetLibrary::new),
+                presets: self.libraries.synth.clone(),
             }))),
             TrackKind::Drums => Editor::Drums(Box::new(DrumsApp::new(DrumsContext {
                 shared: Arc::clone(&slot.drums),
@@ -613,26 +673,18 @@ impl StudioApp {
                 midi_port: self.midi_port.clone(),
                 screenshot: None,
                 host_transport: true,
-                presets: self
-                    .presets_dir
-                    .as_deref()
-                    .map(sinte_preset::drums::drum_library),
+                presets: self.libraries.drums.clone(),
             }))),
             TrackKind::Sampler => Editor::Sampler(Box::new(SamplerApp::new(SamplerContext {
                 shared: Arc::clone(&slot.sampler),
-                loader: self
-                    .loader(track)
-                    .map_or_else(|| Arc::new(SampleLoader::detached()), Arc::clone),
+                browser_files: self.browser_files.as_ref().map(|make| make(&loader)),
+                loader,
                 notes,
                 audio_device: self.audio_device.clone(),
                 midi_port: self.midi_port.clone(),
                 screenshot: None,
-                presets: self
-                    .presets_dir
-                    .as_deref()
-                    .map(sinte_preset::sampler::sampler_library),
+                presets: self.libraries.sampler.clone(),
                 accept_drops: true,
-                browser_files: None,
             }))),
         }
     }

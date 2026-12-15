@@ -7,7 +7,9 @@ pub mod panels;
 pub mod project_bar;
 pub mod session;
 
-pub use app::{Exporter, SharedSink, StudioApp, StudioContext};
+pub use app::{
+    BrowserFilesFactory, Exporter, SharedSink, StudioApp, StudioContext, StudioLibraries,
+};
 
 /// Título de la ventana.
 pub const WINDOW_TITLE: &str = "Sinte Studio";
