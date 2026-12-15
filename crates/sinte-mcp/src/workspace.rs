@@ -90,7 +90,7 @@ impl Workspace {
     /// # Errors
     /// [`WorkspaceError::NotADirectory`] si no existe o no es una carpeta.
     pub fn open(dir: &Path) -> Result<Self, WorkspaceError> {
-        let root = fs::canonicalize(dir).map_err(|_| WorkspaceError::NotADirectory)?;
+        let root = real_path(dir).map_err(|_| WorkspaceError::NotADirectory)?;
         if !root.is_dir() {
             return Err(WorkspaceError::NotADirectory);
         }
@@ -119,7 +119,7 @@ impl Workspace {
     fn ensure_subdir(&self, kind: FileKind) -> ToolResult<PathBuf> {
         let dir = self.root.join(kind.subdir());
         fs::create_dir_all(&dir).map_err(|e| io_error("crear la carpeta", &e))?;
-        let real = fs::canonicalize(&dir).map_err(|e| io_error("abrir la carpeta", &e))?;
+        let real = real_path(&dir).map_err(|e| io_error("abrir la carpeta", &e))?;
         if !real.starts_with(&self.root) {
             return Err(ToolError::new(format!(
                 "la carpeta «{}» sale de la carpeta de trabajo",
@@ -220,7 +220,7 @@ impl Workspace {
                 "«file» debe ser una ruta relativa a la carpeta de trabajo, sin «..»",
             ));
         }
-        let real = fs::canonicalize(self.root.join(path))
+        let real = real_path(&self.root.join(path))
             .map_err(|_| ToolError::new(format!("no existe el archivo «{relative}»")))?;
         if !real.starts_with(&self.root) {
             return Err(ToolError::new(format!(
@@ -315,6 +315,28 @@ impl Workspace {
     }
 }
 
+/// Ruta real (siguiendo enlaces) sin el prefijo `\\?\` que Windows agrega al canonicalizar:
+/// así la ruta que ven el usuario y los programas (y la que se guarda en un preset del sampler)
+/// es la de siempre.
+fn real_path(path: &Path) -> std::io::Result<PathBuf> {
+    fs::canonicalize(path).map(without_verbatim_prefix)
+}
+
+/// Quita `\\?\` de `\\?\C:\…` y pasa `\\?\UNC\servidor\…` a `\\servidor\…`; deja igual
+/// cualquier otra ruta.
+fn without_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else {
+        return path;
+    };
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
+    }
+}
+
 /// Busca primero en la carpeta y después en fábrica.
 fn resolve<P>(
     name: &str,
@@ -341,6 +363,18 @@ fn io_error(what: &str, error: &std::io::Error) -> ToolError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verbatim_prefix_is_removed() {
+        let simple = |p: &str| without_verbatim_prefix(PathBuf::from(p));
+        assert_eq!(simple(r"\\?\C:\Users\x"), PathBuf::from(r"C:\Users\x"));
+        assert_eq!(simple(r"\\?\UNC\srv\share"), PathBuf::from(r"\\srv\share"));
+        assert_eq!(simple("/home/x"), PathBuf::from("/home/x"));
+        assert_eq!(
+            simple(r"\\?\GLOBALROOT\x"),
+            PathBuf::from(r"\\?\GLOBALROOT\x")
+        );
+    }
 
     fn workspace() -> (tempfile::TempDir, Workspace) {
         let dir = tempfile::tempdir().unwrap();

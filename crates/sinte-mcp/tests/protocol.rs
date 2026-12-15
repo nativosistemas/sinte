@@ -114,7 +114,10 @@ fn osc_preset_opens_in_sinte_and_renders() {
         )
         .unwrap();
     let path = render["path"].as_str().unwrap();
-    assert!(path.ends_with("wav/Acid Line.wav"), "{path}");
+    assert!(
+        Path::new(path).ends_with(Path::new("wav").join("Acid Line.wav")),
+        "{path}"
+    );
     let (peak, frames, rate) = wav_peak(Path::new(path));
     assert!(peak > 0.01, "silencio: {peak}");
     assert_eq!(rate, 48_000);
