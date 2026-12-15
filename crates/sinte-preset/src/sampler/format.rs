@@ -8,10 +8,11 @@
 //!
 //! Las claves de `params` son [`SamplerParamId::key`] y siguen las reglas de Sinte (ausente ⇒
 //! defecto, desconocida ⇒ aviso, fuera de rango ⇒ saturada). El preset nunca contiene audio:
-//! `sample` es `null`, una ruta absoluta o un sample de fábrica.
+//! `sample` es `null`, una ruta absoluta, un sample de fábrica o, desde la versión web (spec 017),
+//! el nombre de un archivo cargado en el navegador (`{"browser": "voz.wav"}`).
 
 use super::factory::FactorySample;
-use super::loader::SampleRef;
+use super::loader::{SampleRef, is_browser_sample_name};
 use crate::PresetError;
 use crate::format::{DecodedOf, MAX_PRESET_BYTES, PresetFormat, json_number, to_f32};
 use serde_json::{Map, Value};
@@ -150,6 +151,7 @@ fn sample_to_json(sample: &SampleRef) -> Value {
         SampleRef::None => return Value::Null,
         SampleRef::Path(path) => ("path", path.as_str()),
         SampleRef::Factory(factory) => ("factory", factory.id()),
+        SampleRef::Browser(name) => ("browser", name.as_str()),
     };
     let mut object = Map::new();
     object.insert(key.into(), Value::from(value));
@@ -173,6 +175,15 @@ fn sample_from_json(value: Option<&Value>) -> Result<SampleRef, PresetError> {
             return Err(PresetError::InvalidSample("la ruta no es absoluta"));
         }
         return Ok(SampleRef::Path(path.to_owned()));
+    }
+    if let Some(name) = object.get("browser") {
+        return name
+            .as_str()
+            .filter(|name| is_browser_sample_name(name))
+            .map(|name| SampleRef::Browser(name.to_owned()))
+            .ok_or(PresetError::InvalidSample(
+                "nombre de archivo del navegador no válido",
+            ));
     }
     if let Some(id) = object.get("factory") {
         return id
@@ -250,6 +261,7 @@ pub fn sampler_from_json(text: &str) -> Result<DecodedOf<SamplerPreset>, PresetE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sinte_core::constants::MAX_BROWSER_SAMPLE_NAME_BYTES;
 
     fn absolute(name: &str) -> String {
         std::env::temp_dir().join(name).to_str().unwrap().to_owned()
@@ -346,6 +358,40 @@ mod tests {
             assert_eq!(
                 sample,
                 SampleRef::Factory(FactorySample::from_id(id).unwrap())
+            );
+        }
+    }
+
+    #[test]
+    fn browser_samples_roundtrip_by_name() {
+        let mut preset = SamplerPreset::defaults("Web");
+        preset.sample = SampleRef::Browser("voz grabada.wav".to_owned());
+        let back = sampler_from_json(&sampler_to_json(&preset)).unwrap().preset;
+        assert_eq!(back.sample, preset.sample);
+        let read = |s: &str| sampler_from_json(&with_sample(s)).map(|d| d.preset.sample);
+        assert_eq!(
+            read(r#"{"browser":"kick.wav"}"#).unwrap(),
+            SampleRef::Browser("kick.wav".to_owned())
+        );
+    }
+
+    #[test]
+    fn browser_names_with_folders_or_control_characters_are_invalid() {
+        let long = serde_json::to_string(&"a".repeat(MAX_BROWSER_SAMPLE_NAME_BYTES + 1)).unwrap();
+        for bad in [
+            r#"{"browser":"carpeta/a.wav"}"#.to_owned(),
+            r#"{"browser":"c:\\a.wav"}"#.to_owned(),
+            r#"{"browser":"a\u0007.wav"}"#.to_owned(),
+            r#"{"browser":""}"#.to_owned(),
+            r#"{"browser":7}"#.to_owned(),
+            format!(r#"{{"browser":{long}}}"#),
+        ] {
+            assert!(
+                matches!(
+                    sampler_from_json(&with_sample(&bad)),
+                    Err(PresetError::InvalidSample(_))
+                ),
+                "{bad}"
             );
         }
     }

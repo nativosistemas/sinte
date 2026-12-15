@@ -49,6 +49,7 @@ fn sample_name(sample: &SampleRef) -> String {
         SampleRef::None => String::new(),
         SampleRef::Path(path) => sinte_preset::sampler::wav::display_name(Path::new(path)),
         SampleRef::Factory(factory) => factory.file_name().to_owned(),
+        SampleRef::Browser(name) => name.clone(),
     }
 }
 
