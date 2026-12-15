@@ -8,18 +8,21 @@ use anyhow::anyhow;
 use sinte_audio::{spawn_monitor, start_output_with};
 use sinte_core::constants::EVENT_QUEUE_CAPACITY;
 use sinte_core::constants::STUDIO_MAX_TRACKS;
-use sinte_core::studio::{StudioEngine, StudioShared, TrackIndex, recorder_channel, song_channel};
+use sinte_core::studio::{StudioEngine, StudioShared, recorder_channel, song_channel};
 use sinte_core::{EngineMetrics, SampleRate, event_queue};
-use sinte_gui::studio::{Exporter, StudioContext};
+use sinte_gui::studio::{Exporter, StudioContext, StudioLibraries};
 use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader};
-use sinte_preset::studio::Project;
-use std::path::PathBuf;
+pub use sinte_preset::studio::render::engine_with_samplers;
+use sinte_preset::studio::{Project, ProjectLibrary};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Exportador del botón EXPORT: WAV de 48 kHz junto al proyecto.
-pub fn exporter() -> Exporter {
-    Arc::new(|project: Project, path: PathBuf| {
+/// Exportador del botón EXPORT: WAV de 48 kHz junto al proyecto, en `library`.
+pub fn exporter(library: ProjectLibrary) -> Exporter {
+    Arc::new(move |project: Project| {
+        let path = library
+            .wav_path_for(&project.name)
+            .map_err(|e| e.to_string())?;
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -31,23 +34,6 @@ pub fn exporter() -> Exporter {
             })
             .map_err(|e| e.to_string())
     })
-}
-
-/// Motor del estudio conectado a los cargadores de sus pistas SAMPLER: cada ranura arranca con
-/// el sample que ya tiene su cargador (sin swap: no hay que releer nada al cambiar de
-/// frecuencia) y su cola queda en manos de ese cargador.
-pub fn engine_with_samplers(
-    mut engine: StudioEngine,
-    samplers: &[Arc<SampleLoader>],
-) -> StudioEngine {
-    for (track, loader) in TrackIndex::all().zip(samplers) {
-        let (buffer, id) = loader.current_sample();
-        engine.set_sample_immediate(track, buffer, id);
-        if let Some(link) = engine.take_sample_link(track) {
-            loader.attach_synced(link, id);
-        }
-    }
-    engine
 }
 
 /// Un cargador de samples por pista, con los samples del proyecto ya cargados
@@ -109,6 +95,7 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
     )?;
     let presets_dir =
         crate::run::preset_library().and_then(|lib| lib.dir().map(std::path::Path::to_path_buf));
+    let libraries = StudioLibraries::in_dir(presets_dir.as_deref());
     let context = StudioContext {
         shared,
         songs,
@@ -117,8 +104,9 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
         audio_device: audio.as_ref().map(|a| a.description.clone()),
         midi_port: midi.as_ref().map(|m| m.port().to_owned()),
         screenshot: args.play.screenshot.clone(),
-        presets_dir,
-        exporter: Some(exporter()),
+        exporter: libraries.projects.clone().map(exporter),
+        libraries,
+        browser_files: None,
         project,
         samplers,
     };

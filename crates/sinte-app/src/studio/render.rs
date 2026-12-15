@@ -4,17 +4,13 @@
 
 use super::cli::StudioRenderArgs;
 use crate::render::{RenderError, RenderSummary, open_output, total_frames, validate_output};
-use sinte_core::constants::{STUDIO_RENDER_SEED, TICKS_PER_BEAT};
-use sinte_core::drums::sequencer::frames_until_ceil;
-use sinte_core::studio::time::frames_per_beat;
-use sinte_core::studio::{StudioEngine, StudioShared, compile, song_channel};
-use sinte_core::{EngineMetrics, Instrument, ParamSource, SampleRate, StereoFrame};
-use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader};
+use sinte_core::{SampleRate, StereoFrame};
 use sinte_preset::studio::Project;
 use sinte_preset::studio::library::load_path;
+pub use sinte_preset::studio::render::song_frames;
+use sinte_preset::studio::render::{render_project, write_wav};
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Instant;
 
 /// Duración máxima de la canción exportada (30 min), en segundos.
@@ -40,15 +36,6 @@ pub struct StudioRenderRequest {
     pub output: PathBuf,
     /// Sobrescribir si existe.
     pub force: bool,
-}
-
-/// Frames que dura la canción del proyecto a su tempo.
-pub fn song_frames(project: &Project, sample_rate: SampleRate) -> u64 {
-    let ticks = project.arrangement.end_tick();
-    // ≤ 2²¹ ticks: exacto en `f64`.
-    #[allow(clippy::cast_precision_loss)]
-    let beats = ticks as f64 / TICKS_PER_BEAT as f64;
-    frames_until_ceil(beats, frames_per_beat(project.tempo, sample_rate))
 }
 
 impl StudioRenderRequest {
@@ -104,58 +91,23 @@ impl StudioRenderRequest {
         )
     }
 
-    /// Carga con `load_now` el sample de cada pista SAMPLER y se lo da a su ranura. Un sample
-    /// que falla deja la pista en silencio con el aviso `sample_missing`/`sample_rejected` (el
-    /// render sigue: FR-1463).
-    fn load_samples(&self, engine: &mut StudioEngine) {
-        for (track, sample) in self.project.sample_refs() {
-            let loader = SampleLoader::detached();
-            if loader.load_now(sample, LoadOrigin::Project).is_err() {
-                tracing::warn!(event = "studio_sample_silenced", track = track.number());
-            }
-            let (buffer, id) = loader.current_sample();
-            engine.set_sample_immediate(track, buffer, id);
-        }
-    }
-
     /// Renderiza la canción y entrega los frames en bloques a `sink`. Devuelve los frames.
     ///
     /// # Errors
     /// El primer error de `sink`.
     pub fn render_frames<E>(
         &self,
-        mut sink: impl FnMut(&[StereoFrame]) -> Result<(), E>,
+        sink: impl FnMut(&[StereoFrame]) -> Result<(), E>,
     ) -> Result<u64, E> {
-        let shared = Arc::new(StudioShared::new(Arc::new(EngineMetrics::new())));
-        let arrangement = self.project.apply(&shared);
-        let (mut songs, receiver) = song_channel();
-        // Cola recién creada: siempre hay hueco.
-        let _ = songs.send(compile(&arrangement));
-        let mut engine = StudioEngine::new(
-            self.sample_rate,
-            STUDIO_RENDER_SEED,
-            Arc::clone(&shared),
-            receiver,
-            None,
-        );
-        engine.set_metronome_enabled(false);
-        engine.set_params_immediate(&shared.snapshot());
-        self.load_samples(&mut engine);
-        shared.request_play(true);
-        let total = self.song_frames.saturating_add(self.tail_frames);
         let mut block = [StereoFrame::SILENCE; RENDER_BLOCK_FRAMES];
-        let mut written = 0;
-        while written < total {
-            let len = usize::try_from(total - written)
-                .unwrap_or(usize::MAX)
-                .min(RENDER_BLOCK_FRAMES);
-            let piece = block.get_mut(..len).unwrap_or_default();
-            engine.set_params(&shared.snapshot());
-            engine.render(piece);
-            sink(piece)?;
-            written += u64::try_from(len).unwrap_or(0);
-        }
-        Ok(written)
+        render_project(
+            &self.project,
+            self.sample_rate,
+            self.song_frames.saturating_add(self.tail_frames),
+            None,
+            &mut block,
+            sink,
+        )
     }
 }
 
@@ -170,24 +122,18 @@ pub fn render_to_wav(request: &StudioRenderRequest) -> Result<RenderSummary, Ren
         output = %request.output.display(),
         frames = request.song_frames + request.tail_frames,
     );
-    let spec = hound::WavSpec {
-        channels: 2,
-        sample_rate: request.sample_rate.hz(),
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
     let file = BufWriter::new(open_output(&request.output, request.force)?);
     let io = |e: hound::Error| RenderError::Io(e.to_string());
-    let mut writer = hound::WavWriter::new(file, spec).map_err(io)?;
-    let frames = request.render_frames(|piece| {
-        for frame in piece {
-            writer.write_sample(frame.l)?;
-            writer.write_sample(frame.r)?;
-        }
-        Ok::<(), hound::Error>(())
-    });
-    let frames = frames.map_err(io)?;
-    writer.finalize().map_err(io)?;
+    let mut block = [StereoFrame::SILENCE; RENDER_BLOCK_FRAMES];
+    let frames = write_wav(
+        &request.project,
+        request.sample_rate,
+        request.song_frames.saturating_add(request.tail_frames),
+        None,
+        &mut block,
+        file,
+    )
+    .map_err(io)?;
     let summary = RenderSummary {
         frames,
         elapsed_ms: started.elapsed().as_millis(),

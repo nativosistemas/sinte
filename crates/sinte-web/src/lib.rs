@@ -1,11 +1,11 @@
 //! # sinte-web
 //!
-//! Los programas de Sinte en el navegador: Sinte Osc (spec 015), Sinte Drums (spec 016) y
-//! Sinte Sampler (spec 017). Es
-//! una tercera raíz de composición, como `sinte-app` y `sinte-plugin`: conecta los motores de
+//! Los programas de Sinte en el navegador: Sinte Osc (spec 015), Sinte Drums (spec 016),
+//! Sinte Sampler (spec 017) y Sinte Studio (spec 018). Es una tercera raíz de composición, como `sinte-app` y `sinte-plugin`: conecta los motores de
 //! `sinte-core` con Web Audio (vía `sinte-audio`), Web MIDI y el `localStorage` del navegador,
 //! y abre el mismo panel de `sinte-gui` en un `<canvas>`. Cada programa es un binario
-//! (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`) con su propia página.
+//! (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`) con su propia
+//! página.
 //!
 //! Este módulo raíz es puro y se prueba en nativo; lo que habla con el navegador vive en
 //! [`web`] y solo se compila para `wasm32`.
@@ -27,6 +27,32 @@ pub const DRUMS_KIT_KEY_PREFIX: &str = "sinte-drums/kits/";
 /// Prefijo de las claves de `localStorage` con los presets de usuario de Sinte Sampler
 /// (spec 017). Los WAV no se guardan: el preset solo nombra su sample.
 pub const SAMPLER_PRESET_KEY_PREFIX: &str = "sinte-sampler/presets/";
+
+/// Prefijo de las claves de `localStorage` con los proyectos de Sinte Studio (spec 018). Sus
+/// pistas usan los presets y kits de los otros programas, como en escritorio.
+pub const STUDIO_PROJECT_KEY_PREFIX: &str = "sinte-studio/projects/";
+
+/// Nombre del archivo que descarga el botón EXPORT de Sinte Studio: el del proyecto con `.wav`,
+/// sin separadores de ruta ni caracteres de control (el navegador los rechazaría o cambiaría).
+pub fn export_file_name(project_name: &str) -> String {
+    let cleaned: String = project_name
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let stem = if cleaned.is_empty() {
+        "sinte-studio"
+    } else {
+        &cleaned
+    };
+    format!("{stem}.wav")
+}
 
 /// `true` si un archivo de `size_bytes` (el `File.size` del navegador) se puede leer entero
 /// para cargarlo como sample: el límite es el mismo que en disco (`MAX_SAMPLE_FILE_BYTES`), y
@@ -114,6 +140,7 @@ mod tests {
             PRESET_KEY_PREFIX,
             DRUMS_KIT_KEY_PREFIX,
             SAMPLER_PRESET_KEY_PREFIX,
+            STUDIO_PROJECT_KEY_PREFIX,
         ];
         for a in all {
             for b in all {
@@ -121,6 +148,17 @@ mod tests {
             }
         }
         assert!(SAMPLER_PRESET_KEY_PREFIX.ends_with('/'));
+        assert!(STUDIO_PROJECT_KEY_PREFIX.ends_with('/'));
+    }
+
+    #[test]
+    fn exported_files_are_named_after_the_project() {
+        assert_eq!(export_file_name("Demo"), "Demo.wav");
+        assert_eq!(export_file_name("  Mi tema 2 "), "Mi tema 2.wav");
+        assert_eq!(export_file_name("a/b\\c:d"), "a_b_c_d.wav");
+        assert_eq!(export_file_name("tab\there"), "tab_here.wav");
+        assert_eq!(export_file_name(""), "sinte-studio.wav");
+        assert_eq!(export_file_name("   "), "sinte-studio.wav");
     }
 
     #[test]

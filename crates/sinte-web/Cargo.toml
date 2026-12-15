@@ -1,6 +1,6 @@
 [package]
 name = "sinte-web"
-description = "Sinte en el navegador: WebAssembly con Web Audio, Web MIDI y presets en el navegador (specs 015, 016 y 017)"
+description = "Sinte en el navegador: WebAssembly con Web Audio, Web MIDI y presets en el navegador (specs 015 a 018)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,6 +23,11 @@ path = "src/bin/sinte-drums-web.rs"
 name = "sinte-sampler-web"
 path = "src/bin/sinte-sampler-web.rs"
 
+# Sinte Studio en el navegador (spec 018).
+[[bin]]
+name = "sinte-studio-web"
+path = "src/bin/sinte-studio-web.rs"
+
 [dependencies]
 sinte-core.workspace = true
 
@@ -41,6 +46,7 @@ wasm-bindgen-futures.workspace = true
 web-time.workspace = true
 web-sys = { workspace = true, features = [
     "Blob",
+    "BlobPropertyBag",
     "console",
     "CssStyleDeclaration",
     "Document",
@@ -48,6 +54,7 @@ web-sys = { workspace = true, features = [
     "EventTarget",
     "File",
     "FileList",
+    "HtmlAnchorElement",
     "HtmlButtonElement",
     "HtmlCanvasElement",
     "HtmlElement",
@@ -60,6 +67,7 @@ web-sys = { workspace = true, features = [
     "MidiPort",
     "Navigator",
     "Storage",
+    "Url",
     "Window",
 ] }
 
