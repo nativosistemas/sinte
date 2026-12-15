@@ -353,7 +353,7 @@ Flujo para nuevas funcionalidades (p. ej. osciladores 2 y 3) con Claude Code en 
 |------|-------|----|
 | Formato | `make fmt-check` | `fmt` |
 | Lint (clippy pedantic, `-D warnings`) | `make lint` | `clippy` |
-| Pirámide de tests (unit → integración/propiedades → e2e) | `make test` | `test` (Linux/Windows/macOS) |
+| Pirámide de tests (unit → integración/propiedades → e2e) | `make test` | `test` (Linux/Windows) |
 | Cobertura core ≥ 85 % | `make cov` | `coverage` |
 | Smoke de GUI (captura) | `make smoke` | `gui-smoke` (Xvfb) |
 | Licencias, advisories, orígenes | `make deny` / `make audit` | `supply-chain` |
