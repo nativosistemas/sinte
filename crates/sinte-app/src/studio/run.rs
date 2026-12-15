@@ -107,7 +107,8 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
         Arc::clone(&metrics),
         Duration::from_secs(args.play.metrics_interval),
     )?;
-    let presets_dir = crate::run::preset_library().map(|lib| lib.dir().to_path_buf());
+    let presets_dir =
+        crate::run::preset_library().and_then(|lib| lib.dir().map(std::path::Path::to_path_buf));
     let context = StudioContext {
         shared,
         songs,

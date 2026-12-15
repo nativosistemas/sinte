@@ -1,13 +1,14 @@
 <!--
 Sync Impact Report
-- Version: 1.1.0 → 1.2.0 (MINOR: excepción acotada y capa nueva)
-- Principios modificados: III (excepción de `unsafe` para `sinte-plugin`), V (segunda raíz de composición)
-- Secciones modificadas: Restricciones Técnicas (pila del plugin)
-- Motivo: specs/008-plugin-clap-vst3
+- Version: 1.2.0 → 1.3.0 (MINOR: capa nueva y plataforma nueva)
+- Principios modificados: V (tercera raíz de composición, `sinte-web`)
+- Secciones modificadas: Restricciones Técnicas (plataforma web `wasm32`, `wasm-bindgen`)
+- Motivo: specs/015-web-wasm
 - Plantillas revisadas: plan-template.md ✅, spec-template.md ✅, tasks-template.md ✅ (sin cambios)
 - TODOs pendientes: ninguno
 
 Historial
+- 1.2.0 (2026-11-14): excepción de `unsafe` para `sinte-plugin` y segunda raíz de composición (specs/008-plugin-clap-vst3).
 - 1.1.0 (2026-11-12): principio IX. Interfaz Coherente y Accesible (specs/007-pro-ui-hardening).
 - 1.0.0 (2026-11-05): principios I–VIII, Restricciones Técnicas, Flujo de Trabajo, Gobernanza.
 -->
@@ -81,6 +82,10 @@ Los tipos numéricos están fijados por la especificación y no se eligen ad hoc
   `sinte-core` ← `sinte-audio`, `sinte-gui` ← `sinte-app` (raíz de composición).
   `sinte-plugin` es una segunda raíz de composición (el DAW hace de backend de audio y de ventana):
   depende de `sinte-core`, `sinte-preset` y `sinte-gui`, nunca de `sinte-audio` ni de `sinte-app`.
+  `sinte-web` es la tercera raíz de composición (el navegador hace de sistema): depende de
+  `sinte-core`, `sinte-preset`, `sinte-audio` y `sinte-gui`, nunca de `sinte-app` ni de `sinte-plugin`.
+  Sus dependencias de navegador (`wasm-bindgen`, `web-sys`, …) solo se compilan para `wasm32` y no
+  llegan a los builds nativos.
 - `sinte-core` no depende de ningún crate de E/S, GUI ni audio del sistema.
 - **S**: cada módulo tiene una única responsabilidad (fase, forma de onda, pitch, suavizado, envolvente…).
 - **O**: nuevas formas de onda o backends se añaden implementando traits, no editando `match` dispersos.
@@ -135,7 +140,9 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
 - Audio: `cpal`; GUI: `egui`/`eframe`; colas RT: `rtrb`; logging: `tracing`; CLI: `clap`.
 - Plugin: CLAP con `clack`; VST3 con `clap-wrapper`; editor con `egui-baseview`.
 - Añadir una dependencia nueva requiere justificación en `research.md` y pasar `cargo-deny`.
-- Plataformas objetivo: Linux (ALSA/PulseAudio/PipeWire), Windows (WASAPI), macOS (CoreAudio).
+- Plataformas objetivo: Linux (ALSA/PulseAudio/PipeWire), Windows (WASAPI), macOS (CoreAudio) y,
+  para Sinte Osc, navegadores con WebAssembly (`wasm32-unknown-unknown`, Web Audio vía `cpal`,
+  build con `wasm-bindgen-cli`).
 
 ## Flujo de Trabajo y Quality Gates
 
@@ -156,4 +163,4 @@ módulo; las reglas comprobadas por tests evitan que vuelva a ocurrir.
 - Toda revisión de código verifica el cumplimiento; la complejidad no justificada se rechaza.
 - Guía operativa para agentes: `CLAUDE.md` en la raíz del repositorio.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-11-14
+**Version**: 1.3.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-14

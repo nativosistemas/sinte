@@ -14,17 +14,17 @@ pub const WINDOW_TITLE: &str = "Sinte Sampler";
 pub const APP_ID: &str = "sinte-sampler";
 
 /// Icono de la ventana: de momento el de Sinte (el propio llega con la distribución).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../../assets/icons/sinte-osc-256.png");
 
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 const MIN_WINDOW_SCALE: f32 = 0.6;
 
 /// Abre la ventana del sampler y bloquea hasta que se cierra.
 ///
 /// # Errors
 /// Error de `eframe` si no se puede crear la ventana (sin pantalla, sin OpenGL…).
-#[cfg(feature = "standalone")]
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
 pub fn run(context: SamplerContext) -> Result<(), eframe::Error> {
     use crate::layout::sampler::{CANVAS_H, CANVAS_W};
     let viewport = egui::ViewportBuilder::default()

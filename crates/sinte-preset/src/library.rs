@@ -1,12 +1,15 @@
-//! Biblioteca de presets de usuario en disco (FR-403 – FR-405). Solo para hilos no-RT.
+//! Biblioteca de presets de usuario en disco (FR-403 – FR-405) o en un almacén de texto
+//! (spec 015, versión web). Solo para hilos no-RT.
 
 use crate::PresetError;
 use crate::format::{DecodedOf, MAX_PRESET_BYTES, PresetFormat, SinteFormat};
+use crate::text_store::TextStore;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{Read, Write};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Longitud máxima de un nombre de preset, en caracteres.
 pub const MAX_NAME_CHARS: usize = 48;
@@ -99,9 +102,21 @@ fn dir_from_env(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     base.map(|base| base.join("sinte").join("presets"))
 }
 
-/// Presets de usuario guardados en un directorio.
+/// Dónde viven los presets de una biblioteca.
+#[derive(Clone)]
+enum Location {
+    /// Un archivo `<nombre>.json` por preset en este directorio.
+    Dir(PathBuf),
+    /// Una clave `<prefijo><nombre>` por preset en un almacén de texto (spec 015).
+    Store {
+        store: Arc<dyn TextStore>,
+        prefix: String,
+    },
+}
+
+/// Presets de usuario guardados en un directorio o en un almacén de texto.
 pub struct PresetLibraryOf<F: PresetFormat> {
-    dir: PathBuf,
+    location: Location,
     _format: PhantomData<fn() -> F>,
 }
 
@@ -110,15 +125,32 @@ pub type PresetLibrary = PresetLibraryOf<SinteFormat>;
 
 impl<F: PresetFormat> std::fmt::Debug for PresetLibraryOf<F> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PresetLibrary")
-            .field("dir", &self.dir)
-            .finish()
+        match &self.location {
+            Location::Dir(dir) => f.debug_struct("PresetLibrary").field("dir", dir).finish(),
+            Location::Store { prefix, .. } => f
+                .debug_struct("PresetLibrary")
+                .field("prefix", prefix)
+                .finish_non_exhaustive(),
+        }
     }
 }
 
 impl<F: PresetFormat> PartialEq for PresetLibraryOf<F> {
     fn eq(&self, other: &Self) -> bool {
-        self.dir == other.dir
+        match (&self.location, &other.location) {
+            (Location::Dir(a), Location::Dir(b)) => a == b,
+            (
+                Location::Store {
+                    store: a,
+                    prefix: pa,
+                },
+                Location::Store {
+                    store: b,
+                    prefix: pb,
+                },
+            ) => Arc::ptr_eq(a, b) && pa == pb,
+            _ => false,
+        }
     }
 }
 
@@ -126,7 +158,10 @@ impl<F: PresetFormat> Eq for PresetLibraryOf<F> {}
 
 impl<F: PresetFormat> Clone for PresetLibraryOf<F> {
     fn clone(&self) -> Self {
-        Self::new(self.dir.clone())
+        Self {
+            location: self.location.clone(),
+            _format: PhantomData,
+        }
     }
 }
 
@@ -134,42 +169,48 @@ impl<F: PresetFormat> PresetLibraryOf<F> {
     /// Biblioteca en `dir` (no se crea hasta el primer guardado).
     pub fn new(dir: impl Into<PathBuf>) -> Self {
         Self {
-            dir: dir.into(),
+            location: Location::Dir(dir.into()),
             _format: PhantomData,
         }
     }
 
-    /// Directorio de la biblioteca.
-    pub fn dir(&self) -> &Path {
-        &self.dir
+    /// Biblioteca en un almacén de texto: cada preset es la clave `prefix` + nombre (spec 015).
+    pub fn in_store(store: Arc<dyn TextStore>, prefix: impl Into<String>) -> Self {
+        Self {
+            location: Location::Store {
+                store,
+                prefix: prefix.into(),
+            },
+            _format: PhantomData,
+        }
     }
 
-    fn path_for(&self, valid_name: &str) -> PathBuf {
-        self.dir.join(format!("{valid_name}.{EXTENSION}"))
+    /// Directorio de la biblioteca (`None` si vive en un almacén de texto).
+    pub fn dir(&self) -> Option<&Path> {
+        match &self.location {
+            Location::Dir(dir) => Some(dir),
+            Location::Store { .. } => None,
+        }
     }
 
     /// Nombres de los presets guardados, ordenados sin distinguir mayúsculas. Un directorio
-    /// inexistente es una biblioteca vacía; los archivos con nombres no válidos se ignoran.
+    /// inexistente es una biblioteca vacía; los archivos o claves con nombres no válidos se
+    /// ignoran.
     ///
     /// # Errors
-    /// [`PresetError::Io`] si el directorio existe pero no se puede leer.
+    /// [`PresetError::Io`] si el directorio existe pero no se puede leer, o si el almacén falla.
     pub fn list(&self) -> Result<Vec<String>, PresetError> {
-        let entries = match fs::read_dir(&self.dir) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(e) => return Err(PresetError::io(&e)),
+        let stems = match &self.location {
+            Location::Dir(dir) => dir_stems(dir)?,
+            Location::Store { store, prefix } => store
+                .keys()?
+                .into_iter()
+                .filter_map(|key| key.strip_prefix(prefix.as_str()).map(str::to_owned))
+                .collect(),
         };
-        let mut names: Vec<String> = entries
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
-            .filter_map(|entry| {
-                let path = entry.path();
-                if path.extension()? != EXTENSION {
-                    return None;
-                }
-                let stem = path.file_stem()?.to_str()?;
-                validate_name(stem).ok().filter(|valid| valid == stem)
-            })
+        let mut names: Vec<String> = stems
+            .into_iter()
+            .filter(|stem| validate_name(stem).is_ok_and(|valid| valid == *stem))
             .take(MAX_LISTED_PRESETS)
             .collect();
         names.sort_by_key(|name| name.to_lowercase());
@@ -178,47 +219,98 @@ impl<F: PresetFormat> PresetLibraryOf<F> {
 
     /// `true` si existe un preset con ese nombre.
     pub fn exists(&self, name: &str) -> bool {
-        validate_name(name).is_ok_and(|valid| self.path_for(&valid).is_file())
+        let Ok(valid) = validate_name(name) else {
+            return false;
+        };
+        match &self.location {
+            Location::Dir(dir) => file_path(dir, &valid).is_file(),
+            Location::Store { store, prefix } => store
+                .get(&format!("{prefix}{valid}"))
+                .is_ok_and(|t| t.is_some()),
+        }
     }
 
-    /// Carga un preset por nombre. El nombre del archivo manda sobre el del JSON.
+    /// Carga un preset por nombre. El nombre del archivo (o de la clave) manda sobre el del
+    /// JSON.
     ///
     /// # Errors
     /// Nombre no válido, preset inexistente, archivo demasiado grande o formato incorrecto.
     pub fn load(&self, name: &str) -> Result<DecodedOf<F::Preset>, PresetError> {
         let valid = validate_name(name)?;
-        let mut decoded = load_path_as::<F>(&self.path_for(&valid))?;
+        let mut decoded = match &self.location {
+            Location::Dir(dir) => load_path_as::<F>(&file_path(dir, &valid))?,
+            Location::Store { store, prefix } => {
+                let text = store
+                    .get(&format!("{prefix}{valid}"))?
+                    .ok_or(PresetError::NotFound)?;
+                if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_PRESET_BYTES {
+                    return Err(PresetError::TooLarge);
+                }
+                F::from_json(&text)?
+            }
+        };
         F::set_name(&mut decoded.preset, valid);
         Ok(decoded)
     }
 
-    /// Guarda el preset (sobrescribe si existe) de forma atómica: archivo temporal + rename.
-    ///
-    /// El temporal se crea con `create_new`: nunca se escribe a través de un enlace simbólico
-    /// o un archivo que ya estuviera en esa ruta.
+    /// Guarda el preset (sobrescribe si existe). En disco es atómico: archivo temporal +
+    /// rename; el temporal se crea con `create_new`, así que nunca se escribe a través de un
+    /// enlace simbólico o un archivo que ya estuviera en esa ruta.
     ///
     /// # Errors
-    /// Nombre no válido o error de E/S.
-    pub fn save(&self, preset: &F::Preset) -> Result<PathBuf, PresetError> {
+    /// Nombre no válido o error de E/S (o del almacén).
+    pub fn save(&self, preset: &F::Preset) -> Result<(), PresetError> {
         let valid = validate_name(F::name(preset))?;
-        fs::create_dir_all(&self.dir).map_err(|e| PresetError::io(&e))?;
-        let path = self.path_for(&valid);
-        let temp = self.dir.join(format!(".{valid}.{EXTENSION}.tmp"));
         let mut named = preset.clone();
-        F::set_name(&mut named, valid);
-        let write = || -> std::io::Result<()> {
-            let mut file = create_temp(&temp)?;
-            file.write_all(F::to_json(&named).as_bytes())?;
-            file.sync_all()?;
-            fs::rename(&temp, &path)
-        };
-        write().map_err(|e| {
-            // Limpieza de mejor esfuerzo: el temporal no debe quedarse si falló el rename.
-            let _ = fs::remove_file(&temp);
-            PresetError::io(&e)
-        })?;
-        Ok(path)
+        F::set_name(&mut named, valid.clone());
+        let json = F::to_json(&named);
+        match &self.location {
+            Location::Dir(dir) => save_file(dir, &valid, &json),
+            Location::Store { store, prefix } => store.set(&format!("{prefix}{valid}"), &json),
+        }
     }
+}
+
+fn file_path(dir: &Path, valid_name: &str) -> PathBuf {
+    dir.join(format!("{valid_name}.{EXTENSION}"))
+}
+
+/// Nombres (sin extensión) de los archivos `.json` de `dir`. Inexistente ⇒ vacío.
+fn dir_stems(dir: &Path) -> Result<Vec<String>, PresetError> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(PresetError::io(&e)),
+    };
+    Ok(entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|entry| {
+            let path = entry.path();
+            if path.extension()? != EXTENSION {
+                return None;
+            }
+            path.file_stem()?.to_str().map(str::to_owned)
+        })
+        .collect())
+}
+
+/// Escribe `json` en `<dir>/<valid>.json` de forma atómica (temporal + rename).
+fn save_file(dir: &Path, valid: &str, json: &str) -> Result<(), PresetError> {
+    fs::create_dir_all(dir).map_err(|e| PresetError::io(&e))?;
+    let path = file_path(dir, valid);
+    let temp = dir.join(format!(".{valid}.{EXTENSION}.tmp"));
+    let write = || -> std::io::Result<()> {
+        let mut file = create_temp(&temp)?;
+        file.write_all(json.as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&temp, &path)
+    };
+    write().map_err(|e| {
+        // Limpieza de mejor esfuerzo: el temporal no debe quedarse si falló el rename.
+        let _ = fs::remove_file(&temp);
+        PresetError::io(&e)
+    })
 }
 
 /// Crea el archivo temporal en exclusiva. Si quedó uno de un guardado interrumpido (o alguien
@@ -371,7 +463,7 @@ mod tests {
         lib.save(&p).unwrap();
         assert!((lib.load("zeta").unwrap().preset.get(ParamId::Cutoff) - 999.0).abs() < 1e-3);
         // Sin temporales sueltos.
-        let leftovers = fs::read_dir(lib.dir()).unwrap().count();
+        let leftovers = fs::read_dir(lib.dir().unwrap()).unwrap().count();
         assert_eq!(leftovers, 2);
     }
 

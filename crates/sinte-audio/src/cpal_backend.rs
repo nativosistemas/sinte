@@ -5,12 +5,52 @@ use crate::error::AudioError;
 use crate::processor::AudioProcessor;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig};
+use sinte_core::constants::{
+    WEB_AUDIO_BUFFER_FRAMES, WEB_AUDIO_CHANNELS, WEB_AUDIO_SAMPLE_RATE_HZ,
+};
 use sinte_core::{
     Engine, EngineMetrics, EventConsumer, Instrument, OscillatorParams, ParamSource, SampleRate,
     StreamErrorKind, StreamState,
 };
 use std::sync::Arc;
-use std::time::Instant;
+// En wasm32 `std::time::Instant::now` entra en pánico; `web_time` usa `performance.now()`
+// allí y es el `Instant` de `std` en el resto de plataformas.
+use web_time::Instant;
+
+/// Ajustes del stream que pide la raíz de composición. Lo que queda en `None` lo decide el
+/// dispositivo (comportamiento por defecto de las aplicaciones nativas).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StreamRequest {
+    /// Número de canales.
+    pub channels: Option<u16>,
+    /// Frecuencia de muestreo, en Hz (se valida con la lista blanca del core).
+    pub sample_rate_hz: Option<u32>,
+    /// Tamaño fijo de búfer, en frames.
+    pub buffer_frames: Option<u32>,
+}
+
+impl StreamRequest {
+    /// Stream de la versión web (spec 015): estéreo, 48 kHz y búfer fijo.
+    pub const WEB: Self = Self {
+        channels: Some(WEB_AUDIO_CHANNELS),
+        sample_rate_hz: Some(WEB_AUDIO_SAMPLE_RATE_HZ),
+        buffer_frames: Some(WEB_AUDIO_BUFFER_FRAMES),
+    };
+
+    /// Aplica la petición sobre la configuración por defecto del dispositivo.
+    pub fn apply(self, mut config: StreamConfig) -> StreamConfig {
+        if let Some(channels) = self.channels {
+            config.channels = channels;
+        }
+        if let Some(hz) = self.sample_rate_hz {
+            config.sample_rate = hz;
+        }
+        if let Some(frames) = self.buffer_frames {
+            config.buffer_size = cpal::BufferSize::Fixed(frames);
+        }
+        config
+    }
+}
 
 /// Descripción del stream abierto (para logs y GUI).
 #[derive(Debug, Clone)]
@@ -122,6 +162,32 @@ where
     I: Instrument + 'static,
     P: ParamSource<Snapshot = I::Params> + 'static,
 {
+    start_output_requested(
+        params,
+        consumers,
+        metrics,
+        StreamRequest::default(),
+        make_engine,
+    )
+}
+
+/// Como [`start_output_with`], pidiendo al dispositivo los ajustes de `request` (la versión
+/// web fija canales, frecuencia y búfer: [`StreamRequest::WEB`]).
+///
+/// # Errors
+/// Cualquier [`AudioError`] si no hay dispositivo, el formato o la frecuencia no están
+/// soportados o el stream falla.
+pub fn start_output_requested<I, P>(
+    params: Arc<P>,
+    consumers: Vec<EventConsumer>,
+    metrics: Arc<EngineMetrics>,
+    request: StreamRequest,
+    make_engine: impl FnOnce(SampleRate) -> I,
+) -> Result<AudioOutput, AudioError>
+where
+    I: Instrument + 'static,
+    P: ParamSource<Snapshot = I::Params> + 'static,
+{
     let host = cpal::default_host();
     let device = host
         .default_output_device()
@@ -129,8 +195,8 @@ where
     let supported = device
         .default_output_config()
         .map_err(|e| AudioError::Config(e.to_string()))?;
-    let sample_rate = SampleRate::for_device(supported.sample_rate())?;
-    let config = supported.config();
+    let config = request.apply(supported.config());
+    let sample_rate = SampleRate::for_device(config.sample_rate)?;
     if config.channels == 0 {
         return Err(AudioError::NoChannels);
     }
@@ -150,7 +216,10 @@ where
         sample_rate,
         channels: config.channels,
         sample_format: format.to_string(),
-        buffer_size: format!("{:?}", supported.buffer_size()),
+        buffer_size: match config.buffer_size {
+            cpal::BufferSize::Fixed(frames) => format!("{frames} frames"),
+            cpal::BufferSize::Default => format!("{:?}", supported.buffer_size()),
+        },
     };
     Ok(AudioOutput {
         _stream: stream,
@@ -201,6 +270,30 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn device_default() -> StreamConfig {
+        StreamConfig {
+            channels: 6,
+            sample_rate: 44_100,
+            buffer_size: cpal::BufferSize::Default,
+        }
+    }
+
+    #[test]
+    fn default_request_keeps_the_device_config() {
+        assert_eq!(
+            StreamRequest::default().apply(device_default()),
+            device_default()
+        );
+    }
+
+    #[test]
+    fn web_request_fixes_channels_rate_and_buffer() {
+        let config = StreamRequest::WEB.apply(device_default());
+        assert_eq!(config.channels, 2);
+        assert_eq!(config.sample_rate, 48_000);
+        assert_eq!(config.buffer_size, cpal::BufferSize::Fixed(1024));
+    }
 
     #[test]
     fn budget_for_512_frames_at_48k() {

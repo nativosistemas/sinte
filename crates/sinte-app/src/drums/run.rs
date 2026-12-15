@@ -56,7 +56,7 @@ pub fn play(args: &PlayArgs) -> anyhow::Result<()> {
         midi_port: midi.as_ref().map(|m| m.port().to_owned()),
         screenshot: args.screenshot.clone(),
         host_transport: false,
-        presets: crate::run::preset_library().map(|lib| drum_library(lib.dir())),
+        presets: crate::run::preset_library().and_then(|lib| lib.dir().map(drum_library)),
     };
     sinte_gui::drums::run(context).map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))?;
     drop(audio);

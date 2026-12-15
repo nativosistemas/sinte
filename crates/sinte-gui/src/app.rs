@@ -78,6 +78,12 @@ impl SinteApp {
             .handle_keyboard(ui, self.ctx.notes.as_mut(), typing);
     }
 
+    /// Cambia el puerto MIDI que muestra la cabecera. La versión web (spec 015) lo conecta
+    /// cuando el navegador concede el acceso, después de abrir el panel.
+    pub fn set_midi_port(&mut self, port: Option<String>) {
+        self.ctx.midi_port = port;
+    }
+
     /// Suelta todo lo que el panel mantiene sonando: teclas, pad y notas retenidas por HOLD.
     /// El editor del plugin lo llama al cerrarse (el motor sigue vivo en el DAW).
     pub fn release_all_notes(&mut self) {

@@ -1,7 +1,8 @@
 //! # sinte-preset
 //!
 //! Presets de Sinte (spec 005): formato JSON con claves estables, presets de fábrica y
-//! biblioteca de presets de usuario en disco. Nunca se usa desde el hilo de audio: los
+//! biblioteca de presets de usuario en disco (o en un almacén de texto en la versión web,
+//! spec 015). Nunca se usa desde el hilo de audio: los
 //! presets se aplican a través de `ParamStore`, como cualquier otro cambio del panel.
 #![forbid(unsafe_code)]
 
@@ -11,6 +12,7 @@ pub mod format;
 pub mod library;
 pub mod sampler;
 pub mod studio;
+pub mod text_store;
 
 pub use factory::{factory, factory_names, factory_presets};
 pub use format::{Decoded, DecodedOf, Preset, PresetFormat, SinteFormat, from_json, to_json};

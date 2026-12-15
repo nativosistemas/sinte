@@ -15,7 +15,8 @@ pub mod monitor;
 pub mod processor;
 
 pub use cpal_backend::{
-    AudioOutput, OutputInfo, list_output_devices, start_output, start_output_with,
+    AudioOutput, OutputInfo, StreamRequest, list_output_devices, start_output,
+    start_output_requested, start_output_with,
 };
 pub use error::{AudioError, MidiError};
 pub use midi::{MidiConnection, connect_midi, list_midi_ports};
