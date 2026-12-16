@@ -8,7 +8,7 @@ use crate::constants::{DEFAULT_DELAY_MS, MAX_DELAY_FEEDBACK, MAX_DELAY_MS, MIN_D
 use crate::constants::{
     DEFAULT_LFO_RATE_HZ, MAX_LFO_PITCH_CENTS, MAX_LFO_RATE_HZ, MIN_LFO_RATE_HZ,
 };
-use crate::constants::{MIN_PULSE_DUTY, PULSE_DUTY_CYCLE};
+use crate::constants::{DEFAULT_PLUCK_TONE, MIN_PULSE_DUTY, PULSE_DUTY_CYCLE};
 use thiserror::Error;
 
 /// Forma de onda del LFO.
@@ -113,11 +113,13 @@ pub enum Waveform {
     Noise,
     /// Sierra y pulso a la vez, como el Juno (spec 012).
     SawPulse,
+    /// Cuerda pulsada, Karplus-Strong (spec 021).
+    Pluck,
 }
 
 impl Waveform {
     /// Todas las formas de onda en orden de índice.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Sine,
         Self::Triangle,
         Self::Square,
@@ -125,6 +127,7 @@ impl Waveform {
         Self::Saw,
         Self::Noise,
         Self::SawPulse,
+        Self::Pluck,
     ];
 
     /// Índice estable de la forma de onda.
@@ -147,6 +150,7 @@ impl Waveform {
             Self::Saw => "Saw",
             Self::Noise => "Noise",
             Self::SawPulse => "Saw+Pulse",
+            Self::Pluck => "Pluck",
         }
     }
 }
@@ -291,11 +295,13 @@ pub enum ParamId {
     LfoPwm,
     /// Modo del chorus.
     ChorusMode,
+    /// Carácter de la cuerda pulsada: brillo y caída (0..1, spec 021).
+    PluckTone,
 }
 
 impl ParamId {
     /// Número de parámetros.
-    pub const COUNT: usize = 39;
+    pub const COUNT: usize = 40;
     /// Todos los parámetros, en orden de índice.
     pub const ALL: [Self; Self::COUNT] = [
         Self::Waveform,
@@ -337,6 +343,7 @@ impl ParamId {
         Self::PulseWidth,
         Self::LfoPwm,
         Self::ChorusMode,
+        Self::PluckTone,
     ];
 
     /// Índice estable (`< COUNT`).
@@ -387,6 +394,7 @@ impl ParamId {
             Self::PulseWidth => "pulse_width",
             Self::LfoPwm => "lfo_pwm",
             Self::ChorusMode => "chorus_mode",
+            Self::PluckTone => "pluck_tone",
         }
     }
 
@@ -437,6 +445,7 @@ impl ParamId {
             Self::PulseWidth => &PULSE_WIDTH,
             Self::LfoPwm => &LFO_PWM,
             Self::ChorusMode => &CHORUS_MODE,
+            Self::PluckTone => &PLUCK_TONE,
         }
     }
 }
@@ -956,6 +965,14 @@ const CHORUS_MODE: ParamSpec = spec(
     Unit::None,
 );
 
+const PLUCK_TONE: ParamSpec = spec(
+    ParamId::PluckTone,
+    "PLUCK TONE",
+    (0.0, 1.0, DEFAULT_PLUCK_TONE),
+    ParamKind::Continuous,
+    Unit::Percent,
+);
+
 /// Parámetros de los efectos (spec 006).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EffectsParams {
@@ -1048,6 +1065,8 @@ pub struct OscillatorParams {
     pub sub_level: f32,
     /// Ciclo de trabajo de la onda PULSE (`MIN_PULSE_DUTY..=0.5`).
     pub pulse_width: f32,
+    /// Carácter de la cuerda pulsada 0..=1 (spec 021): solo actúa con la forma PLUCK.
+    pub pluck_tone: f32,
     /// Release de la envolvente en ms (`DECLICK_RELEASE_MS..=MAX_RELEASE_MS`).
     pub release_ms: f32,
     /// Ataque de la envolvente en ms (`DECLICK_ATTACK_MS..=MAX_ATTACK_MS`).
@@ -1097,6 +1116,7 @@ impl OscillatorParams {
             volume: get(ParamId::Volume),
             sub_level: get(ParamId::SubLevel),
             pulse_width: get(ParamId::PulseWidth),
+            pluck_tone: get(ParamId::PluckTone),
             release_ms: get(ParamId::Release),
             attack_ms: get(ParamId::Attack),
             decay_ms: get(ParamId::Decay),
@@ -1199,7 +1219,7 @@ mod tests {
         assert_eq!(ParamId::Coarse.spec().sanitize(3.4), Ok(3.0));
         assert_eq!(ParamId::Fine.spec().sanitize(-150.0), Ok(-100.0));
         assert_eq!(ParamId::Fine.spec().sanitize(12.5), Ok(12.5));
-        assert_eq!(ParamId::Waveform.spec().sanitize(9.0), Ok(6.0));
+        assert_eq!(ParamId::Waveform.spec().sanitize(9.0), Ok(7.0));
     }
 
     #[test]
@@ -1374,9 +1394,8 @@ mod tests {
         assert_eq!(p.lfo.pwm_depth, 0.0);
         assert_eq!(p.effects.chorus, ChorusMode::Off);
         assert_eq!(
-            ParamId::ALL.last(),
-            Some(&ParamId::ChorusMode),
-            "nuevos al final"
+            ParamId::ALL[ParamId::ChorusMode.index() + 1],
+            ParamId::PluckTone
         );
         for m in ChorusMode::ALL {
             assert_eq!(ChorusMode::from_index(m.index()), Some(m));
@@ -1395,6 +1414,26 @@ mod tests {
             assert_eq!(Waveform::from_index(w.index()), Some(w));
             assert_ne!(w.label(), "");
         }
-        assert_eq!(Waveform::from_index(7), None);
+        assert_eq!(Waveform::from_index(8), None);
+    }
+
+    #[test]
+    fn pluck_is_appended_and_tone_defaults_to_half() {
+        assert_eq!(Waveform::Pluck.index(), 7);
+        assert_eq!(Waveform::Pluck.label(), "Pluck");
+        assert_eq!(
+            ParamId::ALL.last(),
+            Some(&ParamId::PluckTone),
+            "nuevos al final"
+        );
+        assert_eq!(ParamId::from_key("pluck_tone"), Some(ParamId::PluckTone));
+        let p = OscillatorParams::default();
+        assert!((p.pluck_tone - DEFAULT_PLUCK_TONE).abs() < 1e-6);
+        let mut v = ParamId::ALL.map(|id| id.spec().default);
+        v[ParamId::PluckTone.index()] = 3.0;
+        v[ParamId::Waveform.index()] = 7.0;
+        let p = OscillatorParams::from_values(&v);
+        assert_eq!(p.waveform, Waveform::Pluck);
+        assert!((p.pluck_tone - 1.0).abs() < 1e-6, "saturado al rango");
     }
 }

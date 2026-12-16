@@ -135,6 +135,8 @@ pub enum WaveformArg {
     Noise,
     /// Sierra y pulso a la vez (estilo Juno).
     SawPulse,
+    /// Cuerda pulsada, Karplus-Strong (tono con `--pluck-tone`).
+    Pluck,
 }
 
 impl From<WaveformArg> for Waveform {
@@ -147,6 +149,7 @@ impl From<WaveformArg> for Waveform {
             WaveformArg::Saw => Self::Saw,
             WaveformArg::Noise => Self::Noise,
             WaveformArg::SawPulse => Self::SawPulse,
+            WaveformArg::Pluck => Self::Pluck,
         }
     }
 }
@@ -331,6 +334,9 @@ pub struct RenderArgs {
     /// Ancho del pulso de las ondas `pulse` y `saw-pulse` (0.05..0.5).
     #[arg(long, default_value_t = 0.25, value_parser = pulse_width)]
     pub pw: f32,
+    /// Tono de la cuerda pulsada, de oscura y corta (0) a brillante y larga (1).
+    #[arg(long, default_value_t = sinte_core::constants::DEFAULT_PLUCK_TONE, value_parser = unit)]
+    pub pluck_tone: f32,
     /// LFO sobre el ancho del pulso, PWM (0..1).
     #[arg(long, default_value_t = 0.0, value_parser = unit)]
     pub lfo_pwm: f32,
@@ -424,7 +430,7 @@ fn ppm_path(text: &str) -> Result<PathBuf, String> {
 }
 
 /// Opciones de sonido que `--preset` sustituye.
-const SOUND_ARGS: [&str; 30] = [
+const SOUND_ARGS: [&str; 31] = [
     "waveform",
     "coarse",
     "fine",
@@ -453,6 +459,7 @@ const SOUND_ARGS: [&str; 30] = [
     "reverb_mix",
     "sub",
     "pw",
+    "pluck_tone",
     "lfo_pwm",
     "chorus",
 ];

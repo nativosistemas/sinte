@@ -14,7 +14,7 @@ use sinte_core::{ParamId, ParamSource, ParamStore, Waveform};
 /// Alto de los controles de la zona superior (diseño).
 const CONTROL_H: f32 = 32.0;
 /// Ancho del selector de forma de onda (diseño).
-const WAVES_W: f32 = 280.0;
+const WAVES_W: f32 = 304.0;
 /// Ancho del botón INVERT (diseño).
 const INVERT_W: f32 = 72.0;
 /// Tamaño del icono de forma de onda (diseño).
@@ -29,7 +29,7 @@ pub const INVERT: DesignRect =
     DesignRect::new(ZONE.right() - INVERT_W, CONTROL_Y, INVERT_W, CONTROL_H);
 
 /// Nombres de las formas de onda, en orden de índice.
-const WAVE_NAMES: [&str; 7] = [
+const WAVE_NAMES: [&str; 8] = [
     "Sine",
     "Triangle",
     "Square",
@@ -37,10 +37,12 @@ const WAVE_NAMES: [&str; 7] = [
     "Saw",
     "Noise",
     "Saw+Pulse",
+    "Pluck",
 ];
 
-/// Perillas del oscilador: afinación, fase, sub-oscilador y ancho de pulso (spec 012).
-pub const KNOBS: [Knob; 8] = [
+/// Perillas del oscilador: afinación, fase, sub-oscilador, ancho de pulso (spec 012) y
+/// tono de la cuerda pulsada (spec 021).
+pub const KNOBS: [Knob; 9] = [
     Knob::new(ParamId::Coarse, "COARSE"),
     Knob::new(ParamId::Fine, "FINE"),
     Knob::new(ParamId::Detune, "DETUNE"),
@@ -49,6 +51,7 @@ pub const KNOBS: [Knob; 8] = [
     Knob::new(ParamId::PhaseRand, "RAND"),
     Knob::new(ParamId::SubLevel, "SUB"),
     Knob::new(ParamId::PulseWidth, "PW"),
+    Knob::new(ParamId::PluckTone, "TONE"),
 ];
 
 /// Dibuja el módulo y procesa sus controles.

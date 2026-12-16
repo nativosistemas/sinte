@@ -41,6 +41,9 @@ con un único tema oscuro y controles uniformes.
   PolyBLEP), ruido y **sierra + pulso a la vez** (como los interruptores del Juno; el pulso sigue a PW y PWM).
 - Estilo Juno ([spec 012](specs/012-juno-sub-pwm-chorus/spec.md)): **SUB** (cuadrada una octava abajo, mezclable),
   **PWM** (el LFO modula el ancho del pulso) y **CHORUS** estéreo con modos I, II e I+II.
+- **PLUCK**, cuerda pulsada Karplus-Strong ([spec 021](specs/021-plucked-string/spec.md)): cada nota pulsa
+  una cuerda que suena y se apaga sola, como una guitarra. TONE va de cuerda oscura y corta a brillante y
+  larga; el preset «Acoustic Guitar» es un buen punto de partida.
 - Controles: COARSE (±24 st), FINE (±100 ct), DETUNE estéreo, PHASE OFS, ST PHASE, PHASE RAND,
   INVERT, PAN, VOLUME y envolvente ADSR (ATTACK 5 ms – 5 s, DECAY 5 ms – 5 s, SUSTAIN 0–100 %,
   RELEASE 30 ms – 5 s, con gráfico de la curva); todos suavizados (sin zipper noise).
@@ -51,8 +54,8 @@ con un único tema oscuro y controles uniformes.
 - Efectos: CHORUS estilo Juno (OFF / I / II / I+II), DELAY estéreo (10 ms – 2 s, realimentación con paso bajo, desliz tipo cinta) y REVERB tipo Freeverb
   (SIZE, DAMP), en serie y en modo envío (`seco + MIX · húmedo`); las colas siguen al soltar las notas y con MIX a 0
   no hay coste ni cambio en el sonido.
-- Presets: 9 de fábrica (Init, Pluck Bass, Acid Line, Wobble, Warm Pad, Vibrato Lead, Tremolo Keys,
-  Random Bleeps, Juno Strings) y de usuario en JSON legible (barra PRESET: ◀ ▶, desplegable, SAVE; `*` = modificado).
+- Presets: 10 de fábrica (Init, Pluck Bass, Acid Line, Wobble, Warm Pad, Vibrato Lead, Tremolo Keys,
+  Random Bleeps, Juno Strings, Acoustic Guitar) y de usuario en JSON legible (barra PRESET: ◀ ▶, desplegable, SAVE; `*` = modificado).
   Directorio: `~/.config/sinte/presets` (Linux), `%APPDATA%\sinte\presets` (Windows),
   `~/Library/Application Support/sinte/presets` (macOS) o `SINTE_PRESET_DIR`.
 - Polifónico (8 voces, cada una con su envolvente y su filtro; robo de la voz más antigua) o MONO con
@@ -62,7 +65,7 @@ con un único tema oscuro y controles uniformes.
   audio / MIDI / carga DSP en la cabecera y teclado en pantalla de tres octavas rotulado con las teclas
   del ordenador.
 - Plugin de instrumento **CLAP** y **VST3**: Sinte dentro de un DAW, con su panel, automatización de los
-  39 parámetros y el sonido guardado en el proyecto.
+  40 parámetros y el sonido guardado en el proyecto.
 - Render offline determinista a WAV (`sinte-osc render`).
 - Logs estructurados (texto o JSON) y métricas del motor (carga DSP, xruns, eventos descartados).
 
@@ -126,7 +129,7 @@ Los copia a `~/.clap` y `~/.vst3` (Linux). En Windows: `%COMMONPROGRAMFILES%\CLA
 Después, vuelve a escanear plugins en el DAW y añade «Sinte» a una pista de instrumento.
 
 - Notas exactas a la muestra desde los clips del DAW; el teclado en pantalla del panel también suena.
-- Los 39 parámetros son automatizables y muestran su valor con unidad; los continuos se automatizan con la
+- Los 40 parámetros son automatizables y muestran su valor con unidad; los continuos se automatizan con la
   misma curva que su perilla. Mover una perilla del panel se graba como un gesto de automatización.
 - El proyecto guarda el sonido de cada instancia (mismo JSON que los presets). Los presets de usuario son
   los mismos que en la aplicación.

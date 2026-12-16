@@ -5,8 +5,8 @@ use crate::format::Preset;
 use sinte_core::ParamId::{
     self, Attack, ChorusMode, Coarse, Cutoff, Decay, DelayFeedback, DelayMix, DelayTime, Detune,
     FilterAttack, FilterDecay, FilterEnvAmount, FilterRelease, FilterSustain, KeyTrack, LfoAmp,
-    LfoFilter, LfoPitch, LfoPwm, LfoRate, LfoWave, PulseWidth, Release, Resonance, ReverbMix,
-    ReverbSize, StereoPhase, SubLevel, Sustain, VoiceMode, Volume, Waveform,
+    LfoFilter, LfoPitch, LfoPwm, LfoRate, LfoWave, PluckTone, PulseWidth, Release, Resonance,
+    ReverbMix, ReverbSize, StereoPhase, SubLevel, Sustain, VoiceMode, Volume, Waveform,
 };
 
 // Índices de las elecciones (ver `Waveform`, `LfoWave`, `VoiceMode`).
@@ -15,6 +15,7 @@ const SQUARE: f32 = 2.0;
 const PULSE: f32 = 3.0;
 const SAW: f32 = 4.0;
 const SAW_PULSE: f32 = 6.0;
+const PLUCK: f32 = 7.0;
 const MONO: f32 = 0.0;
 const POLY: f32 = 1.0;
 const LFO_SINE: f32 = 0.0;
@@ -28,7 +29,7 @@ struct FactoryPreset {
     changes: &'static [(ParamId, f32)],
 }
 
-const FACTORY: [FactoryPreset; 9] = [
+const FACTORY: [FactoryPreset; 10] = [
     FactoryPreset {
         name: "Init",
         changes: &[],
@@ -175,6 +176,19 @@ const FACTORY: [FactoryPreset; 9] = [
             (ChorusMode, CHORUS_II),
             (ReverbSize, 0.7),
             (ReverbMix, 0.2),
+            (Volume, 0.7),
+        ],
+    },
+    // Spec 021: cuerda pulsada brillante, acordes, un poco de sala.
+    FactoryPreset {
+        name: "Acoustic Guitar",
+        changes: &[
+            (Waveform, PLUCK),
+            (VoiceMode, POLY),
+            (PluckTone, 0.75),
+            (Release, 400.0),
+            (ReverbSize, 0.4),
+            (ReverbMix, 0.15),
             (Volume, 0.7),
         ],
     },

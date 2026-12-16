@@ -27,6 +27,27 @@ pub const SAW_PULSE_MIX_GAIN: f32 = 0.5;
 /// Normalización de la mezcla oscilador + sub: `1 / (1 + SUB_MIX_NORMALIZE · SUB)`.
 pub const SUB_MIX_NORMALIZE: f32 = 0.5;
 
+/// Frecuencia mínima de la cuerda pulsada (spec 021), en Hz: fija el largo de su línea de retardo.
+pub const PLUCK_MIN_HZ: f64 = 20.0;
+/// Peso de la muestra anterior en el promedio del lazo con TONE al 0 % (cuerda oscura).
+pub const PLUCK_DAMPING_DARK: f64 = 0.5;
+/// Peso de la muestra anterior en el promedio del lazo con TONE al 100 % (cuerda brillante).
+pub const PLUCK_DAMPING_BRIGHT: f64 = 0.1;
+/// Caída (T60) de la fundamental con TONE al 0 %, en segundos.
+pub const PLUCK_DECAY_DARK_S: f64 = 1.5;
+/// Caída (T60) de la fundamental con TONE al 100 %, en segundos.
+pub const PLUCK_DECAY_BRIGHT_S: f64 = 8.0;
+/// Coeficiente del paso bajo de la púa con TONE al 0 % (púa blanda).
+pub const PLUCK_PICK_DARK: f32 = 0.2;
+/// Coeficiente del paso bajo de la púa con TONE al 100 % (púa dura, sin filtrar).
+pub const PLUCK_PICK_BRIGHT: f32 = 1.0;
+/// Cota de lo que circula por la línea de la cuerda.
+pub const PLUCK_LIMIT: f32 = 2.0;
+/// Ganancia de salida de la cuerda.
+pub const PLUCK_OUTPUT_GAIN: f32 = 1.0;
+/// Valor por defecto de TONE (0..1).
+pub const DEFAULT_PLUCK_TONE: f32 = 0.5;
+
 /// Duración del ataque anti-clic en milisegundos (mínimo y valor por defecto de ATTACK).
 pub const DECLICK_ATTACK_MS: f32 = 5.0;
 /// Ataque máximo ajustable con la perilla ATTACK, en milisegundos.

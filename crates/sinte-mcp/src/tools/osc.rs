@@ -24,10 +24,11 @@ pub const DEFAULT_TEMPO_BPM: f32 = 120.0;
 pub const SAVE_PRESET: Tool = Tool {
     name: "osc_save_preset",
     description: "Guarda un preset de Sinte Osc (sintetizador de un oscilador con filtro, LFO, \
-        sub-oscilador, chorus y efectos) en <carpeta>/<name>.json, en el formato que abre Sinte Osc. \
-        Parte de `base` (un preset de la carpeta o de fábrica: Init, Pluck Bass, Acid Line, Wobble, \
-        Warm Pad, Vibrato Lead, Tremolo Keys, Random Bleeps, Juno Strings) y le aplica `params`. \
-        Usa list_parameters con program = \"osc\" para ver las claves.",
+        sub-oscilador, cuerda pulsada, chorus y efectos) en <carpeta>/<name>.json, en el formato \
+        que abre Sinte Osc. Parte de `base` (un preset de la carpeta o de fábrica: Init, Pluck \
+        Bass, Acid Line, Wobble, Warm Pad, Vibrato Lead, Tremolo Keys, Random Bleeps, Juno \
+        Strings, Acoustic Guitar) y le aplica `params`. Usa list_parameters con program = \"osc\" \
+        para ver las claves.",
     read_only: false,
     schema: save_schema,
     run: save_preset,

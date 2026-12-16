@@ -1,5 +1,6 @@
-//! Voz de síntesis (spec 003): el estado de UNA nota sonando — oscilador, envolvente de
-//! amplitud, filtro y envolvente del filtro. Los parámetros son globales y los fija el motor.
+//! Voz de síntesis (spec 003): el estado de UNA nota sonando — oscilador, cuerda pulsada
+//! (spec 021), envolvente de amplitud, filtro y envolvente del filtro. Los parámetros son
+//! globales y los fija el motor.
 //!
 //! RT-safe (Principio I): sin reservas, sin locks y sin caminos de panic.
 
@@ -13,6 +14,7 @@ use crate::oscillator::Oscillator;
 use crate::params::{FilterParams, OscillatorParams};
 use crate::phase::increment_for;
 use crate::pitch::{clamp_frequency, note_hz};
+use crate::string::StereoString;
 use crate::waveform::Shape;
 
 /// Valores globales que una voz necesita para generar una muestra.
@@ -33,6 +35,10 @@ pub struct VoiceContext<'a> {
     pub filter_mod_octaves: f32,
     /// Nivel del sub-oscilador 0..=1 (spec 012).
     pub sub_level: f32,
+    /// TONE de la cuerda 0..=1 si la forma de onda es PLUCK (spec 021); `None` con las demás.
+    pub pluck_tone: Option<f32>,
+    /// `true` si TONE se está moviendo (hay que reajustar la cuerda).
+    pub tone_moving: bool,
 }
 
 /// Una voz.
@@ -40,6 +46,7 @@ pub struct VoiceContext<'a> {
 pub struct Voice {
     sample_rate: SampleRate,
     oscillator: Oscillator,
+    string: StereoString,
     envelope: AdsrEnvelope,
     filter: StereoFilter,
     filter_envelope: AdsrEnvelope,
@@ -69,6 +76,7 @@ impl Voice {
         let mut voice = Self {
             sample_rate,
             oscillator: Oscillator::default(),
+            string: StereoString::new(sample_rate),
             envelope: AdsrEnvelope::new(sample_rate),
             filter: StereoFilter::new(&params.filter, sample_rate),
             filter_envelope: AdsrEnvelope::new(sample_rate),
@@ -103,12 +111,14 @@ impl Voice {
 
     /// Empieza (o redispara) `note`. Con `phase_start` la voz arranca desde silencio: reinicia
     /// la fase del oscilador y el estado del filtro. Sin él continúa (legato / robo de voz) y
-    /// las envolventes atacan desde su nivel actual.
+    /// las envolventes atacan desde su nivel actual. La cuerda se pulsa en la próxima muestra
+    /// (vaciada desde silencio; sumando a lo que vibra si no).
     pub fn start(&mut self, note: Note, age: u64, phase_start: Option<u32>) {
         self.set_note(note);
         self.held = true;
         self.age = age;
         self.pitch_dirty = true;
+        self.string.pluck(phase_start.is_some());
         if let Some(start) = phase_start {
             self.oscillator.reset(start);
             self.filter.reset();
@@ -160,15 +170,35 @@ impl Voice {
         self.envelope.stage() == EnvelopeStage::Release
     }
 
-    fn update_increments(&mut self, ratio_l: f64, ratio_r: f64) {
+    /// Reajusta oscilador y, con PLUCK, la cuerda a la afinación y el TONE actuales.
+    fn update_pitch(&mut self, ctx: &VoiceContext<'_>) {
         if self.note.is_none() {
             return;
         }
         let sr = self.sample_rate.as_f64();
-        let f_l = clamp_frequency(self.note_hz * ratio_l, sr);
-        let f_r = clamp_frequency(self.note_hz * ratio_r, sr);
+        let f_l = clamp_frequency(self.note_hz * ctx.ratio_l, sr);
+        let f_r = clamp_frequency(self.note_hz * ctx.ratio_r, sr);
         self.oscillator
             .set_increments(increment_for(f_l, sr), increment_for(f_r, sr));
+        if let Some(tone) = ctx.pluck_tone {
+            self.string.tune(f_l, f_r, sr, tone);
+        }
+    }
+
+    /// Forma de onda principal: el oscilador o, con PLUCK, la cuerda.
+    fn source(
+        &mut self,
+        main: StereoFrame,
+        ctx: &VoiceContext<'_>,
+        noise: &mut Noise,
+    ) -> StereoFrame {
+        if ctx.pluck_tone.is_some() {
+            let string = self.string.next(noise);
+            StereoFrame::new(main.l + string.l, main.r + string.r)
+        } else {
+            self.string.mute();
+            main
+        }
     }
 
     /// Siguiente frame de la voz (oscilador → filtro → envolvente), sin volumen ni pan.
@@ -177,8 +207,9 @@ impl Voice {
         if self.is_idle() {
             return StereoFrame::SILENCE;
         }
-        if ctx.pitch_moving || self.pitch_dirty {
-            self.update_increments(ctx.ratio_l, ctx.ratio_r);
+        let retune = ctx.pluck_tone.is_some() && ctx.tone_moving;
+        if ctx.pitch_moving || self.pitch_dirty || retune {
+            self.update_pitch(ctx);
             self.pitch_dirty = false;
         }
         let out = self.oscillator.next_with_sub(
@@ -188,14 +219,15 @@ impl Voice {
             noise,
             ctx.sub_level > 0.0,
         );
+        let main = self.source(out.main, ctx, noise);
         let raw = if ctx.sub_level > 0.0 {
             let norm = 1.0 / (1.0 + SUB_MIX_NORMALIZE * ctx.sub_level);
             StereoFrame::new(
-                (out.main.l + ctx.sub_level * out.sub.l) * norm,
-                (out.main.r + ctx.sub_level * out.sub.r) * norm,
+                (main.l + ctx.sub_level * out.sub.l) * norm,
+                (main.r + ctx.sub_level * out.sub.r) * norm,
             )
         } else {
-            out.main
+            main
         };
         let key = self
             .note
@@ -249,6 +281,8 @@ mod tests {
             pitch_moving: false,
             filter_mod_octaves: 0.0,
             sub_level: 0.0,
+            pluck_tone: None,
+            tone_moving: false,
         }
     }
 
@@ -280,6 +314,58 @@ mod tests {
             v.next(&ctx(), &mut noise);
         }
         assert!(v.is_idle());
+    }
+
+    fn pluck_ctx(tone: f32) -> VoiceContext<'static> {
+        VoiceContext {
+            shape: Waveform::Pluck.shape(),
+            pluck_tone: Some(tone),
+            ..ctx()
+        }
+    }
+
+    #[test]
+    fn pluck_plays_the_string_and_release_mutes_it() {
+        let mut v = voice();
+        let mut noise = Noise::new(1);
+        v.start(n(57), 1, Some(0));
+        let sounding: Vec<f32> = (0..4_800)
+            .map(|_| v.next(&pluck_ctx(0.5), &mut noise).l)
+            .collect();
+        let peak = sounding.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(peak > 0.2, "{peak}");
+        v.release();
+        for _ in 0..2_000 {
+            v.next(&pluck_ctx(0.5), &mut noise);
+        }
+        assert!(v.is_idle());
+    }
+
+    #[test]
+    fn other_waveforms_ignore_the_string() {
+        let mut a = voice();
+        let mut b = voice();
+        let (mut na, mut nb) = (Noise::new(2), Noise::new(2));
+        a.start(n(60), 1, Some(0));
+        b.start(n(60), 1, Some(0));
+        let moving = VoiceContext {
+            tone_moving: true,
+            ..ctx()
+        };
+        for _ in 0..1_000 {
+            assert_eq!(a.next(&ctx(), &mut na), b.next(&moving, &mut nb));
+        }
+    }
+
+    #[test]
+    fn switching_to_pluck_mid_note_waits_for_the_next_note() {
+        let mut v = voice();
+        let mut noise = Noise::new(3);
+        v.start(n(60), 1, Some(0));
+        v.next(&ctx(), &mut noise);
+        assert!((0..500).all(|_| v.next(&pluck_ctx(0.5), &mut noise).l.abs() < 1e-3));
+        v.start(n(64), 2, None);
+        assert!((0..500).any(|_| v.next(&pluck_ctx(0.5), &mut noise).l.abs() > 0.05));
     }
 
     #[test]

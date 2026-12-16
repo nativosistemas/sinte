@@ -79,6 +79,7 @@ pub const fn host_name(id: ParamId) -> &'static str {
         ParamId::ReverbMix => "Reverb Mix",
         ParamId::SubLevel => "Sub Level",
         ParamId::PulseWidth => "Pulse Width",
+        ParamId::PluckTone => "Pluck Tone",
         ParamId::LfoPwm => "LFO PWM",
         ParamId::ChorusMode => "Chorus Mode",
     }
@@ -96,7 +97,8 @@ pub const fn module(id: ParamId) -> &'static str {
         | ParamId::StereoPhase
         | ParamId::PhaseRand
         | ParamId::SubLevel
-        | ParamId::PulseWidth => "Oscillator",
+        | ParamId::PulseWidth
+        | ParamId::PluckTone => "Oscillator",
         ParamId::Pan | ParamId::Volume | ParamId::VoiceMode => "Output",
         ParamId::Release | ParamId::Attack | ParamId::Decay | ParamId::Sustain => "Amp",
         ParamId::FilterType
@@ -264,7 +266,8 @@ mod tests {
         assert_eq!(host_id(ParamId::Cutoff), 15);
         assert_eq!(host_id(ParamId::ReverbMix), 34);
         assert_eq!(host_id(ParamId::ChorusMode), 38);
-        assert_eq!(from_host_id(39), None);
+        assert_eq!(host_id(ParamId::PluckTone), 39);
+        assert_eq!(from_host_id(40), None);
         assert_eq!(from_host_id(u32::MAX), None);
     }
 
@@ -286,7 +289,7 @@ mod tests {
     fn continuous_params_are_normalized_and_discrete_are_plain() {
         assert_eq!(host_range(ParamId::Pan), (0.0, 1.0, 0.5));
         assert_eq!(host_range(ParamId::Coarse), (-24.0, 24.0, 0.0));
-        assert_eq!(host_range(ParamId::Waveform), (0.0, 6.0, 0.0));
+        assert_eq!(host_range(ParamId::Waveform), (0.0, 7.0, 0.0));
         // Curva logarítmica: el centro del recorrido del corte es la media geométrica.
         let mid = from_host(ParamId::Cutoff, 0.5).unwrap();
         assert!((mid - 632.455_5).abs() < 0.1, "{mid}");
@@ -316,7 +319,7 @@ mod tests {
         assert_eq!(from_host(ParamId::Pan, f64::INFINITY), None);
         assert_eq!(from_host(ParamId::Pan, 7.0), Some(1.0));
         assert_eq!(from_host(ParamId::Coarse, 3.4), Some(3.0));
-        assert_eq!(from_host(ParamId::Waveform, 99.0), Some(6.0));
+        assert_eq!(from_host(ParamId::Waveform, 99.0), Some(7.0));
     }
 
     #[test]

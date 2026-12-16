@@ -8,6 +8,12 @@ use std::f32::consts::TAU;
 const SINE_POINTS: u8 = 24;
 /// Niveles ilustrativos del icono de ruido (no es el ruido real).
 const NOISE_LEVELS: [f32; 9] = [0.2, -0.7, 0.9, -0.3, 0.6, -1.0, 0.4, -0.5, 0.8];
+/// Puntos del icono de la cuerda pulsada.
+const PLUCK_POINTS: u8 = 48;
+/// Ciclos que muestra el icono de la cuerda pulsada.
+const PLUCK_CYCLES: f32 = 3.0;
+/// Caída del icono de la cuerda pulsada (exponente de `e^(-k·u)`).
+const PLUCK_DECAY: f32 = 2.5;
 
 /// Puntos normalizados (`u ∈ [0,1]`, `v ∈ [-1,1]`, v hacia arriba) del icono de una forma.
 pub fn icon_points(waveform: Waveform) -> Vec<(f32, f32)> {
@@ -32,6 +38,13 @@ pub fn icon_points(waveform: Waveform) -> Vec<(f32, f32)> {
                 .map(|(i, v)| (f32::from(i) / last, v))
                 .collect()
         }
+        // Una vibración que se apaga, como la cuerda al pulsarla (spec 021).
+        Waveform::Pluck => (0..=PLUCK_POINTS)
+            .map(|i| {
+                let u = f32::from(i) / f32::from(PLUCK_POINTS);
+                (u, (-PLUCK_DECAY * u).exp() * (u * PLUCK_CYCLES * TAU).sin())
+            })
+            .collect(),
     }
 }
 
@@ -92,5 +105,13 @@ mod tests {
         };
         assert!((high(Waveform::Square) - 0.5).abs() < 1e-6);
         assert!((high(Waveform::Pulse) - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn pluck_icon_fades_out() {
+        let points = icon_points(Waveform::Pluck);
+        let (first, last) = points.split_at(points.len() / 2);
+        let peak = |p: &[(f32, f32)]| p.iter().map(|(_, v)| v.abs()).fold(0.0, f32::max);
+        assert!(peak(last) < 0.5 * peak(first));
     }
 }
