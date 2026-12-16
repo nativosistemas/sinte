@@ -28,3 +28,8 @@
 - GUI (Principio IX, sin widgets nuevos): columnas `COL1_W` 384 → 412, `COL2_W` 276 → 256, `COL3_W` 260 → 252.
   Nueve perillas de 44 en 396 de ancho útil. El selector WAVE pasa a 8 segmentos (`WAVES_W` 280 → 304).
   El icono de PLUCK es una oscilación que se apaga.
+- La cuerda hace crecer cada voz unos 150 bytes. El motor del estudio guardaba sus 8 ranuras (cada una con
+  motores de Osc, Drums y Sampler) en un arreglo dentro del struct, y en un build de depuración sus copias en
+  la pila ya rozaban el 1 MB del hilo principal de Windows; con la cuerda lo pasaban. Las ranuras pasan al
+  montón (`Box<[Slot]>`, una reserva más en `StudioEngine::new`); el render del estudio corre ahora con
+  menos de 600 KB de pila.

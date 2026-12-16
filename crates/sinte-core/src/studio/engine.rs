@@ -264,7 +264,10 @@ pub struct StudioEngine {
     songs: SongReceiver,
     song: Box<Song>,
     recorder: Option<RecorderProducer>,
-    slots: [Slot; 8],
+    /// Una ranura por pista (`STUDIO_MAX_TRACKS`). En el montón: cada una lleva un motor de
+    /// Osc, uno de Drums y uno de Sampler, y en un build de depuración las copias de un arreglo en
+    /// la pila agotaban la pila de 1 MB del hilo principal de Windows.
+    slots: Box<[Slot]>,
     params: StudioParams,
     master: Smoother,
     transport: Transport,
@@ -293,10 +296,9 @@ impl StudioEngine {
         recorder: Option<RecorderProducer>,
     ) -> Self {
         let params = shared.snapshot();
-        let slots = std::array::from_fn(|i| {
-            let track = TrackIndex::new(i).unwrap_or_default();
-            Slot::new(track, sample_rate, seed, &shared)
-        });
+        let slots = TrackIndex::all()
+            .map(|track| Slot::new(track, sample_rate, seed, &shared))
+            .collect();
         let mut engine = Self {
             shared,
             songs,
