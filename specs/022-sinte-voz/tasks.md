@@ -183,7 +183,7 @@ vuelve al principio (test de motor + smoke de GUI).
 - [x] T055 [P] Eventos de log de [logging-events.md](contracts/logging-events.md) en `sinte-app`, `sinte-gui` y `sinte-mcp`.
 - [x] T056 [P] Iconos `assets/icons/sinte-voz-*.png` y `assets/sinte-voz.ico`, `packaging/linux/sinte-voz.desktop`, y `sinte-voz` en los scripts de paquete del `Makefile` y de `scripts/`.
 - [x] T057 [P] Sección «Sinte Voz» en `README.md` (tabla de programas, uso rápido, partitura, letra y límites).
-- [ ] T058 Recorrer `quickstart.md` de punta a punta, con `make fmt lint test cov deny audit` en verde.
+- [x] T058 *(CI en verde: fmt, clippy, tests Linux y Windows, coverage, supply-chain, smoke de los paneles y web)* Recorrer `quickstart.md` de punta a punta, con `make fmt lint test cov deny audit` en verde.
 
 ---
 
