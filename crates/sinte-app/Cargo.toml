@@ -27,6 +27,10 @@ path = "src/bin/sinte-studio.rs"
 name = "sinte-sampler"
 path = "src/bin/sinte-sampler.rs"
 
+[[bin]]
+name = "sinte-voz"
+path = "src/bin/sinte-voz.rs"
+
 [dependencies]
 sinte-core.workspace = true
 sinte-preset.workspace = true

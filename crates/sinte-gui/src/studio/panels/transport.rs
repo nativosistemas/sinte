@@ -3,8 +3,8 @@
 
 use crate::layout::Layout;
 use crate::layout::studio::{
-    ADD_DRUMS, ADD_SAMPLER, ADD_SINTE, ARRANGE_VIEW, CLEAR_AUTOMATION, DELETE, DUPLICATE, METRO,
-    PLAY, POSITION, RECORD, REDO, REMOVE_TRACK, RETURN, TEMPO_CELL, TRANSPORT, UNDO,
+    ADD_DRUMS, ADD_SAMPLER, ADD_SINTE, ADD_VOZ, ARRANGE_VIEW, CLEAR_AUTOMATION, DELETE, DUPLICATE,
+    METRO, PLAY, POSITION, RECORD, REDO, REMOVE_TRACK, RETURN, TEMPO_CELL, TRANSPORT, UNDO,
 };
 use crate::panels::Hit;
 use crate::theme::{ACCENT_FX, ERROR, FONT_LABEL, OK, TEXT, WARN};
@@ -83,6 +83,7 @@ pub fn hit_rects() -> Vec<Hit> {
         ("add_sinte", ADD_SINTE),
         ("add_drums", ADD_DRUMS),
         ("add_sampler", ADD_SAMPLER),
+        ("add_voz", ADD_VOZ),
         ("remove_track", REMOVE_TRACK),
         ("undo", UNDO),
         ("redo", REDO),
@@ -160,12 +161,13 @@ fn transport_buttons(ui: &Ui, layout: &Layout, view: TransportView) -> Option<Tr
     })
 }
 
-/// Botones «+ SINTE», «+ DRUMS» y «+ SAMPLER».
+/// Botones «+ SINTE», «+ DRUMS», «+ SAMPLER» y «+ VOZ».
 fn add_buttons(view: TransportView) -> Vec<(Button, TransportAction)> {
     [
         ("add_sinte", ADD_SINTE, "+ SINTE", TrackKind::Sinte),
         ("add_drums", ADD_DRUMS, "+ DRUMS", TrackKind::Drums),
         ("add_sampler", ADD_SAMPLER, "+ SAMPLER", TrackKind::Sampler),
+        ("add_voz", ADD_VOZ, "+ VOZ", TrackKind::Singer),
     ]
     .into_iter()
     .map(|(id, rect, label, kind)| {

@@ -6,6 +6,7 @@
 use crate::error::{ToolError, ToolResult};
 use sinte_preset::drums::{DRUMS_SUBDIR, DrumKit, drum_factory, drum_library};
 use sinte_preset::sampler::{SAMPLER_SUBDIR, SamplerPreset, sampler_factory, sampler_library};
+use sinte_preset::singer::{SINGER_SUBDIR, SingerPreset, singer_factory, singer_library};
 use sinte_preset::studio::{PROJECTS_SUBDIR, Project, project_library};
 use sinte_preset::{Preset, PresetError, PresetLibrary, validate_name};
 use std::fs::{self, File, OpenOptions};
@@ -15,6 +16,8 @@ use thiserror::Error;
 
 /// Subcarpeta de los WAV que escribe el servidor.
 pub const WAV_SUBDIR: &str = "wav";
+/// Subcarpeta de las partituras de Sinte Voz (spec 022).
+pub const SCORES_SUBDIR: &str = "voz/scores";
 /// Subcarpeta donde el usuario deja sus WAV para el sampler.
 pub const SAMPLES_SUBDIR: &str = "samples";
 /// Número máximo de entradas de cada lista de [`Workspace::list_dir`].
@@ -29,6 +32,10 @@ pub enum FileKind {
     Drums,
     /// Preset de Sinte Sampler (`<carpeta>/sampler/<nombre>.json`).
     Sampler,
+    /// Preset de Sinte Voz (`<carpeta>/voz/<nombre>.json`, spec 022).
+    Voz,
+    /// Partitura de Sinte Voz (`<carpeta>/voz/scores/<nombre>.json`, spec 022).
+    Score,
     /// Proyecto de Sinte Studio (`<carpeta>/projects/<nombre>.json`).
     Studio,
     /// Render (`<carpeta>/wav/<nombre>.wav`).
@@ -42,6 +49,8 @@ impl FileKind {
             Self::Osc => "",
             Self::Drums => DRUMS_SUBDIR,
             Self::Sampler => SAMPLER_SUBDIR,
+            Self::Voz => SINGER_SUBDIR,
+            Self::Score => SCORES_SUBDIR,
             Self::Studio => PROJECTS_SUBDIR,
             Self::Wav => WAV_SUBDIR,
         }
@@ -61,6 +70,8 @@ impl FileKind {
             Self::Osc => "osc",
             Self::Drums => "drums",
             Self::Sampler => "sampler",
+            Self::Voz => "voz",
+            Self::Score => "score",
             Self::Studio => "studio",
             Self::Wav => "wav",
         }
@@ -301,6 +312,34 @@ impl Workspace {
             || library.load(name),
             || sampler_factory(name),
         )
+    }
+
+    /// Preset de Sinte Voz: de la carpeta o de fábrica.
+    ///
+    /// # Errors
+    /// Si no existe o no se puede leer.
+    pub fn singer_preset(&self, name: &str) -> ToolResult<SingerPreset> {
+        let library = singer_library(&self.root);
+        resolve(
+            name,
+            library.exists(name),
+            || library.load(name),
+            || singer_factory(name),
+        )
+    }
+
+    /// Partitura de Sinte Voz de la carpeta.
+    ///
+    /// # Errors
+    /// Si no existe, no se puede leer o no es válida.
+    pub fn score(&self, name: &str) -> ToolResult<sinte_preset::singer::Score> {
+        let name = validate_name(name)?;
+        let path = self.path_of(FileKind::Score, &name)?;
+        let text = fs::read_to_string(&path)
+            .map_err(|_| ToolError::new(format!("no existe la partitura «{name}»")))?;
+        sinte_preset::singer::Score::from_json(&text)
+            .map(|d| d.score)
+            .map_err(|e| ToolError::new(format!("partitura «{name}»: {e}")))
     }
 
     /// Proyecto de Sinte Studio de la carpeta.

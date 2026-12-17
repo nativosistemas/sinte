@@ -7,7 +7,8 @@ use crate::layout::{DesignRect, Layout};
 use crate::theme::{BORDER, DISPLAY_BG, DISPLAY_GRID, ERROR, FONT_SMALL, PANEL, TEXT, TEXT_DIM};
 use egui::{Align2, Color32, Painter, Stroke, StrokeKind};
 use sinte_core::constants::{STUDIO_MAX_BARS, TICKS_PER_BAR, TICKS_PER_BEAT};
-use sinte_core::studio::{Clip, Lane};
+use sinte_core::singer::SungSyllable;
+use sinte_core::studio::{Clip, Lane, clip_syllables};
 
 /// Opacidad del cuerpo de un clip.
 const CLIP_OPACITY: f32 = 0.35;
@@ -175,7 +176,47 @@ pub fn paint_clip(
         StrokeKind::Inside,
     );
     paint_notes(painter, layout, rect, view, clip, accent);
+    paint_lyric(painter, layout, rect, view, clip);
     Some(rect)
+}
+
+/// Ancho mínimo (diseño) de una nota para escribir su sílaba encima.
+const MIN_SYLLABLE_W: f32 = 14.0;
+
+/// Sílaba de cada nota de un clip VOZ, arriba de la nota (spec 022, FR-2218).
+fn paint_lyric(
+    painter: &Painter,
+    layout: &Layout,
+    rect: DesignRect,
+    view: &TimelineView,
+    clip: &Clip,
+) {
+    if clip.lyric().is_none() {
+        return;
+    }
+    for (note, syllable) in clip.notes().iter().zip(clip_syllables(clip)) {
+        let start = clip.start() + note.offset;
+        let Some(bar) = view.span_rect(rect, start, start + note.length) else {
+            continue;
+        };
+        if bar.w < MIN_SYLLABLE_W {
+            continue;
+        }
+        let label = match syllable {
+            Some(SungSyllable::Syllable(s)) => s.text().to_owned(),
+            Some(SungSyllable::Melisma) => "-".to_owned(),
+            None => continue,
+        };
+        text(
+            painter,
+            layout,
+            (bar.x + 2.0, rect.y + 3.0),
+            Align2::LEFT_TOP,
+            label,
+            FONT_SMALL,
+            TEXT,
+        );
+    }
 }
 
 fn paint_notes(

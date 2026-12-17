@@ -9,10 +9,12 @@ use crate::drums::{DrumKit, kit_from_json, kit_to_json};
 use crate::format::{Preset, json_number, to_f32};
 use crate::sampler::loader::SampleRef;
 use crate::sampler::{SamplerPreset, sampler_factory, sampler_from_json, sampler_to_json};
+use crate::singer::{SingerPreset, singer_factory, singer_from_json, singer_to_json};
 use serde_json::{Map, Value};
 use sinte_core::Note;
 use sinte_core::constants::{STUDIO_MAX_CLIPS, STUDIO_MAX_NOTES, STUDIO_MAX_TRACKS};
 use sinte_core::drums::DrumParamId;
+use sinte_core::singer::{Lyric, analyze};
 use sinte_core::studio::{
     Arrangement, ArrangementError, AutoPoint, AutoTarget, Clip, ClipNote, Lane, StudioParamId,
     StudioShared, TrackIndex, TrackKind,
@@ -72,6 +74,8 @@ pub enum Sound {
     },
     /// Preset de Sinte Sampler (parámetros y referencia del sample, nunca el audio).
     Sampler(SamplerPreset),
+    /// Preset de Sinte Voz (spec 022; la letra va en cada clip, nunca en el preset).
+    Singer(SingerPreset),
 }
 
 impl Sound {
@@ -87,6 +91,9 @@ impl Sound {
             TrackKind::Sampler => Self::Sampler(
                 sampler_factory("Init").unwrap_or_else(|| SamplerPreset::defaults("Init")),
             ),
+            TrackKind::Singer => Self::Singer(
+                singer_factory("Init").unwrap_or_else(|| SingerPreset::defaults("Init")),
+            ),
         }
     }
 
@@ -96,6 +103,7 @@ impl Sound {
             Self::Sinte(_) => TrackKind::Sinte,
             Self::Drums { .. } => TrackKind::Drums,
             Self::Sampler(_) => TrackKind::Sampler,
+            Self::Singer(_) => TrackKind::Singer,
         }
     }
 }
@@ -285,7 +293,8 @@ impl Project {
             return Err(ProjectError::UnsupportedVersion(version));
         }
         let tracks = parse_tracks(&root)?;
-        let mut arrangement = parse_clips(&root, tracks.len())?;
+        let kinds: Vec<TrackKind> = tracks.iter().map(|t| t.sound.kind()).collect();
+        let mut arrangement = parse_clips(&root, &kinds)?;
         parse_automation(&root, &tracks, &mut arrangement)?;
         Ok(Self {
             name: root
@@ -338,6 +347,7 @@ fn capture_track(
             &state.sampler.params,
             sample_of(slot),
         )),
+        TrackKind::Singer => Sound::Singer(SingerPreset::from_store("", &state.singer.params)),
     };
     TrackState {
         volume: p.get(StudioParamId::volume(slot)),
@@ -361,6 +371,7 @@ fn apply_track(shared: &StudioShared, slot: TrackIndex, track: &TrackState) {
                 .set(DrumParamId::Seq, f32::from(u8::from(*seq)));
         }
         Sound::Sampler(preset) => preset.apply(&state.sampler.params),
+        Sound::Singer(preset) => preset.apply(&state.singer.params),
     }
     let _ = p.set(StudioParamId::volume(slot), track.volume);
     let _ = p.set(StudioParamId::pan(slot), track.pan);
@@ -383,6 +394,7 @@ fn track_to_json(track: &TrackState) -> Value {
             kit_to_json(kit)
         }
         Sound::Sampler(preset) => sampler_to_json(preset),
+        Sound::Singer(preset) => singer_to_json(preset),
     };
     let sound = serde_json::from_str(&sound).unwrap_or(Value::Null);
     map.insert("sound".into(), sound);
@@ -407,6 +419,9 @@ fn clip_to_json(clip: &Clip) -> Value {
     map.insert("start".into(), Value::from(clip.start()));
     map.insert("length".into(), Value::from(clip.length()));
     map.insert("notes".into(), Value::Array(notes));
+    if let Some(lyric) = clip.lyric() {
+        map.insert("lyric".into(), Value::from(lyric.as_str()));
+    }
     Value::Object(map)
 }
 
@@ -471,6 +486,7 @@ fn parse_track(index: usize, track: &Value) -> Result<TrackState, ProjectError> 
             seq: track.get("seq").and_then(Value::as_bool).unwrap_or(false),
         },
         TrackKind::Sampler => Sound::Sampler(sampler_from_json(&sound_text).map_err(error)?.preset),
+        TrackKind::Singer => Sound::Singer(singer_from_json(&sound_text).map_err(error)?.preset),
     };
     let slot = TrackIndex::default();
     Ok(TrackState {
@@ -555,7 +571,7 @@ fn parse_lane(lane: &Value, tracks: &[TrackState]) -> Result<Lane, String> {
     })
 }
 
-fn parse_clips(root: &Value, tracks: usize) -> Result<Arrangement, ProjectError> {
+fn parse_clips(root: &Value, tracks: &[TrackKind]) -> Result<Arrangement, ProjectError> {
     let clips = array(root, "clips")?;
     if clips.len() > STUDIO_MAX_CLIPS {
         return Err(invalid(format!("más de {STUDIO_MAX_CLIPS} clips")));
@@ -575,7 +591,7 @@ fn arrangement_error(error: ArrangementError) -> ProjectError {
     invalid(error.to_string())
 }
 
-fn parse_clip(clip: &Value, tracks: usize) -> Result<Clip, ProjectError> {
+fn parse_clip(clip: &Value, tracks: &[TrackKind]) -> Result<Clip, ProjectError> {
     let field = |key: &str| {
         clip.get(key)
             .ok_or_else(|| invalid(format!("falta «{key}»")))
@@ -583,9 +599,10 @@ fn parse_clip(clip: &Value, tracks: usize) -> Result<Clip, ProjectError> {
     };
     let track = usize::try_from(field("track")?)
         .ok()
-        .filter(|t| *t < tracks)
+        .filter(|t| *t < tracks.len())
         .and_then(TrackIndex::new)
         .ok_or_else(|| invalid("pista inexistente"))?;
+    let lyric = parse_lyric(clip, tracks.get(track.get()).copied())?;
     let notes = array(clip, "notes")?;
     if notes.len() > STUDIO_MAX_NOTES {
         return Err(invalid(format!("más de {STUDIO_MAX_NOTES} notas")));
@@ -594,7 +611,25 @@ fn parse_clip(clip: &Value, tracks: usize) -> Result<Clip, ProjectError> {
         .iter()
         .map(parse_note)
         .collect::<Result<Vec<_>, _>>()?;
-    Clip::new(track, field("start")?, field("length")?, notes).map_err(arrangement_error)
+    Clip::new(track, field("start")?, field("length")?, notes)
+        .map(|c| c.with_lyric(lyric))
+        .map_err(arrangement_error)
+}
+
+/// Letra opcional de un clip (spec 022): solo en pistas VOZ, y tiene que poder cantarse.
+fn parse_lyric(clip: &Value, kind: Option<TrackKind>) -> Result<Option<Lyric>, ProjectError> {
+    let Some(value) = clip.get("lyric") else {
+        return Ok(None);
+    };
+    if kind != Some(TrackKind::Singer) {
+        return Err(invalid("tiene letra pero su pista no es VOZ"));
+    }
+    let text = value
+        .as_str()
+        .ok_or_else(|| invalid("«lyric» debe ser texto"))?;
+    let lyric = Lyric::parse(text).map_err(|e| invalid(e.to_string()))?;
+    analyze(&lyric).map_err(|e| invalid(e.to_string()))?;
+    Ok(Some(lyric))
 }
 
 fn parse_note(note: &Value) -> Result<ClipNote, ProjectError> {

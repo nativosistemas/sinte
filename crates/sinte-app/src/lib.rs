@@ -9,4 +9,5 @@ pub mod logging;
 pub mod render;
 pub mod run;
 pub mod sampler;
+pub mod singer;
 pub mod studio;

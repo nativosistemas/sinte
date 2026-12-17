@@ -6,6 +6,7 @@ pub mod files;
 pub mod osc;
 pub mod sampler;
 pub mod studio;
+pub mod voz;
 
 use crate::args::{Args, opt_number};
 use crate::error::{ToolError, ToolResult};
@@ -57,7 +58,7 @@ impl Tool {
 }
 
 /// Todas las herramientas, en el orden en que se listan.
-pub const TOOLS: [Tool; 10] = [
+pub const TOOLS: [Tool; 13] = [
     files::LIST_FILES,
     files::LIST_PARAMETERS,
     osc::SAVE_PRESET,
@@ -66,6 +67,9 @@ pub const TOOLS: [Tool; 10] = [
     drums::RENDER,
     sampler::SAVE_PRESET,
     sampler::RENDER,
+    voz::SAVE_PRESET,
+    voz::SAVE_SCORE,
+    voz::RENDER,
     studio::SAVE_PROJECT,
     studio::EXPORT,
 ];

@@ -6,6 +6,7 @@
 pub mod button;
 pub mod frame;
 pub mod knob;
+pub mod lyric;
 pub mod meter;
 pub mod paint;
 pub mod segmented;

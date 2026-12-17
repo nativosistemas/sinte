@@ -66,14 +66,14 @@ fn wav_peak(path: &Path) -> (f32, usize, u32) {
 }
 
 #[test]
-fn tools_list_has_ten_tools_with_schemas() {
+fn tools_list_has_thirteen_tools_with_schemas() {
     let s = Session::new();
     let reply = s
         .server
         .handle(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
         .unwrap();
     let tools = reply["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 13);
     for tool in tools {
         assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
         assert!(tool["description"].as_str().unwrap().len() > 20);
@@ -343,4 +343,83 @@ fn limits_and_bad_arguments_are_tool_errors() {
     // Nada quedó a medio escribir.
     let wav = s.root().join("wav");
     assert!(!wav.exists() || fs::read_dir(wav).unwrap().next().is_none());
+}
+
+#[test]
+fn voz_preset_opens_in_sinte_voz_and_renders() {
+    let mut s = Session::new();
+    s.call(
+        "voz_save_preset",
+        &json!({"name":"Mi Tenor","base":"Tenor","params":{"vibrato":0.5,"dialect":"neutro"}}),
+    )
+    .unwrap();
+    let library = sinte_preset::singer::singer_library(&s.root());
+    let preset = library.load("Mi Tenor").unwrap().preset;
+    assert_eq!(preset.name, "Mi Tenor");
+    assert!(
+        s.call("voz_save_preset", &json!({"name":"Mi Tenor"}))
+            .unwrap_err()
+            .contains("existe")
+    );
+    let render = s
+        .call(
+            "voz_render",
+            &json!({"sound":"Mi Tenor","lyric":"can ta","tail_seconds":0.5,
+                "notes":[{"note":57,"start":0,"length":1},{"note":60,"start":1,"length":1}]}),
+        )
+        .unwrap();
+    let (peak, _, rate) = wav_peak(Path::new(render["path"].as_str().unwrap()));
+    assert!(peak > 0.01, "silencio: {peak}");
+    assert_eq!(rate, 48_000);
+}
+
+#[test]
+fn voz_score_reports_syllables_and_renders_by_name() {
+    let mut s = Session::new();
+    let saved = s
+        .call(
+            "voz_save_score",
+            &json!({"name":"Arrorró","lyric":"a rro rró mi ni ño","dialect":"rioplatense",
+                "notes":[{"note":64,"start":0,"length":1},{"note":62,"start":1,"length":1},
+                         {"note":60,"start":2,"length":2}]}),
+        )
+        .unwrap();
+    let syllables = saved["syllables"].as_array().unwrap();
+    assert_eq!(syllables.len(), 3);
+    assert_eq!(syllables[1]["text"], "rro");
+    assert!(syllables[1]["phonemes"].as_str().unwrap().contains('r'));
+    let warnings = saved["warnings"].as_array().unwrap();
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.as_str().unwrap().contains("sin nota")),
+        "{saved}"
+    );
+    let a = s
+        .call("voz_render", &json!({"score":"Arrorró","output":"a"}))
+        .unwrap();
+    let b = s
+        .call("voz_render", &json!({"score":"Arrorró","output":"b"}))
+        .unwrap();
+    let read = |v: &Value| fs::read(v["path"].as_str().unwrap()).unwrap();
+    assert_eq!(read(&a), read(&b));
+}
+
+#[test]
+fn voz_rejects_bad_lyrics_and_mixed_sources() {
+    let mut s = Session::new();
+    let notes = json!([{"note":60,"start":0,"length":1}]);
+    let bad = s
+        .call("voz_render", &json!({"lyric":"sol_es","notes":notes}))
+        .unwrap_err();
+    assert!(bad.contains("posición 4"), "{bad}");
+    let mixed = s
+        .call(
+            "voz_render",
+            &json!({"score":"x","lyric":"la","notes":notes}),
+        )
+        .unwrap_err();
+    assert!(mixed.contains("no ambos"), "{mixed}");
+    // Nada quedó escrito en la carpeta.
+    assert!(!s.root().join("voz").join("scores").exists());
 }

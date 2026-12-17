@@ -97,6 +97,8 @@ fn launch(document: &web_sys::Document) {
         })),
         project: None,
         samplers: samplers.clone(),
+        // Sinte Voz en el navegador queda para su propia spec (spec 022, «Fuera de alcance»).
+        lyrics: Vec::new(),
     };
     start::run_panel(document, canvas, midi_ports, audio, move || StudioPanel {
         app: StudioApp::new(context),

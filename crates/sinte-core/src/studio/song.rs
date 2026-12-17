@@ -2,10 +2,11 @@
 //! el audio los recorra sin buscar ni reservar. Viaja al audio en un `Box` por una cola `rtrb`, y
 //! la canción anterior vuelve por otra cola para soltarse fuera del hilo de audio.
 
-use super::arrangement::{Arrangement, TrackIndex};
+use super::arrangement::{Arrangement, Clip, TrackIndex};
 use super::automation::Lane;
 use crate::constants::{STUDIO_MAX_TRACKS, STUDIO_SONG_QUEUE_CAPACITY};
 use crate::events::NoteEvent;
+use crate::singer::{SungSyllable, analyze, assign};
 
 /// Evento de una pista en una posición absoluta.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +22,8 @@ pub struct SongEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Song {
     tracks: [Vec<SongEvent>; STUDIO_MAX_TRACKS],
+    /// Sílaba de cada evento de las pistas VOZ, en paralelo con `tracks` (spec 022).
+    lyrics: [Vec<Option<SungSyllable>>; STUDIO_MAX_TRACKS],
     lanes: Vec<Lane>,
 }
 
@@ -33,6 +36,15 @@ impl Song {
     /// Índice del primer evento de `track` con posición `≥ tick` (RT: búsqueda binaria).
     pub fn first_at_or_after(&self, track: TrackIndex, tick: u64) -> usize {
         self.track(track).partition_point(|e| e.tick < tick)
+    }
+
+    /// Sílaba del evento `event` de `track` (`None` si no es un Note On con letra). RT.
+    pub fn syllable_at(&self, track: TrackIndex, event: usize) -> Option<SungSyllable> {
+        self.lyrics
+            .get(track.get())
+            .and_then(|l| l.get(event))
+            .copied()
+            .flatten()
     }
 
     /// Carriles de automatización (spec 011).
@@ -64,28 +76,64 @@ fn order(event: &SongEvent) -> (u64, u8, u8) {
 /// final de su clip.
 pub fn compile(arrangement: &Arrangement) -> Song {
     let mut song = Song::default();
+    let mut tagged: [Vec<(SongEvent, Option<SungSyllable>)>; STUDIO_MAX_TRACKS] =
+        std::array::from_fn(|_| Vec::new());
     for clip in arrangement.clips() {
-        let Some(events) = song.tracks.get_mut(clip.track().get()) else {
+        let Some(events) = tagged.get_mut(clip.track().get()) else {
             continue;
         };
-        for note in clip.notes() {
+        let syllables = clip_syllables(clip);
+        for (i, note) in clip.notes().iter().enumerate() {
             let on = clip.start() + note.offset;
             let off = clip.start() + note.end().min(clip.length());
-            events.push(SongEvent {
-                tick: on,
-                event: NoteEvent::note_on(note.note, note.velocity),
-            });
-            events.push(SongEvent {
-                tick: off,
-                event: NoteEvent::NoteOff { note: note.note },
-            });
+            let syllable = syllables.get(i).copied().flatten();
+            events.push((
+                SongEvent {
+                    tick: on,
+                    event: NoteEvent::note_on(note.note, note.velocity),
+                },
+                syllable,
+            ));
+            events.push((
+                SongEvent {
+                    tick: off,
+                    event: NoteEvent::NoteOff { note: note.note },
+                },
+                None,
+            ));
         }
     }
-    for events in &mut song.tracks {
-        events.sort_by_key(order);
+    for ((events, lyrics), tagged) in song
+        .tracks
+        .iter_mut()
+        .zip(song.lyrics.iter_mut())
+        .zip(tagged.iter_mut())
+    {
+        tagged.sort_by_key(|(event, _)| order(event));
+        let has_lyrics = tagged.iter().any(|(_, s)| s.is_some());
+        for (event, syllable) in tagged.drain(..) {
+            events.push(event);
+            if has_lyrics {
+                lyrics.push(syllable);
+            }
+        }
     }
     song.lanes = arrangement.lanes().to_vec();
     song
+}
+
+/// Sílaba de cada nota del clip, en el orden de sus notas (vacío si no tiene letra o no se
+/// puede analizar: el proyecto ya validó la letra al cargarla).
+pub fn clip_syllables(clip: &Clip) -> Vec<Option<SungSyllable>> {
+    let Some(analysis) = clip.lyric().and_then(|l| analyze(l).ok()) else {
+        return Vec::new();
+    };
+    let notes: Vec<(u64, u8)> = clip
+        .notes()
+        .iter()
+        .map(|n| (n.offset, n.note.value()))
+        .collect();
+    assign(&analysis, &notes).syllables
 }
 
 /// Extremo de la GUI: envía canciones nuevas y suelta las que devuelve el audio.

@@ -8,6 +8,7 @@ use super::shared::{StudioShared, TrackKind};
 use crate::drums::DrumParamId;
 use crate::params::{ParamId, ParamTable};
 use crate::sampler::SamplerParamId;
+use crate::singer::SingerParamId;
 
 /// Parámetro automatizable de una pista.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +19,8 @@ pub enum AutoTarget {
     Drums(DrumParamId),
     /// Parámetro de Sinte Sampler (spec 014).
     Sampler(SamplerParamId),
+    /// Parámetro de Sinte Voz (spec 022).
+    Singer(SingerParamId),
     /// VOLUME de la pista.
     Volume,
     /// PAN de la pista.
@@ -27,6 +30,7 @@ pub enum AutoTarget {
 const SYNTH_PREFIX: &str = "sinte:";
 const DRUMS_PREFIX: &str = "drums:";
 const SAMPLER_PREFIX: &str = "sampler:";
+const SINGER_PREFIX: &str = "voz:";
 const VOLUME_KEY: &str = "mix:volume";
 const PAN_KEY: &str = "mix:pan";
 
@@ -37,6 +41,7 @@ impl AutoTarget {
             Self::Synth(id) => format!("{SYNTH_PREFIX}{}", id.key()),
             Self::Drums(id) => format!("{DRUMS_PREFIX}{}", id.key()),
             Self::Sampler(id) => format!("{SAMPLER_PREFIX}{}", id.key()),
+            Self::Singer(id) => format!("{SINGER_PREFIX}{}", id.key()),
             Self::Volume => VOLUME_KEY.to_owned(),
             Self::Pan => PAN_KEY.to_owned(),
         }
@@ -53,6 +58,9 @@ impl AutoTarget {
         if let Some(param) = key.strip_prefix(SAMPLER_PREFIX) {
             return <SamplerParamId as ParamTable>::from_key(param).map(Self::Sampler);
         }
+        if let Some(param) = key.strip_prefix(SINGER_PREFIX) {
+            return <SingerParamId as ParamTable>::from_key(param).map(Self::Singer);
+        }
         match key {
             VOLUME_KEY => Some(Self::Volume),
             PAN_KEY => Some(Self::Pan),
@@ -67,6 +75,7 @@ impl AutoTarget {
             (Self::Synth(_), TrackKind::Sinte)
                 | (Self::Drums(_), TrackKind::Drums)
                 | (Self::Sampler(_), TrackKind::Sampler)
+                | (Self::Singer(_), TrackKind::Singer)
                 | (Self::Volume | Self::Pan, _)
         )
     }
@@ -80,6 +89,11 @@ impl AutoTarget {
                 .iter()
                 .copied()
                 .map(Self::Sampler)
+                .collect(),
+            TrackKind::Singer => SingerParamId::ALL
+                .iter()
+                .copied()
+                .map(Self::Singer)
                 .collect(),
         };
         sound.into_iter().chain([Self::Volume, Self::Pan])
@@ -99,6 +113,7 @@ impl AutoTarget {
             Self::Synth(id) => (id.spec().sanitize(value), id.spec().default),
             Self::Drums(id) => (id.spec().sanitize(value), id.spec().default),
             Self::Sampler(id) => (id.spec().sanitize(value), id.spec().default),
+            Self::Singer(id) => (id.spec().sanitize(value), id.spec().default),
             Self::Volume | Self::Pan => {
                 let id = self
                     .mix_id(TrackIndex::default())
@@ -115,6 +130,7 @@ impl AutoTarget {
             Self::Synth(id) => id.spec().normalize(value),
             Self::Drums(id) => id.spec().normalize(value),
             Self::Sampler(id) => id.spec().normalize(value),
+            Self::Singer(id) => id.spec().normalize(value),
             Self::Volume | Self::Pan => self
                 .mix_id(TrackIndex::default())
                 .map_or(0.0, |id| id.spec().normalize(value)),
@@ -128,6 +144,7 @@ impl AutoTarget {
             Self::Synth(id) => slot.synth.get(id),
             Self::Drums(id) => slot.drums.params.get(id),
             Self::Sampler(id) => slot.sampler.params.get(id),
+            Self::Singer(id) => slot.singer.params.get(id),
             Self::Volume | Self::Pan => self.mix_id(track).map_or(0.0, |id| shared.params.get(id)),
         }
     }
@@ -139,6 +156,7 @@ impl AutoTarget {
             Self::Synth(id) => slot.synth.is_editing(id),
             Self::Drums(id) => slot.drums.params.is_editing(id),
             Self::Sampler(id) => slot.sampler.params.is_editing(id),
+            Self::Singer(id) => slot.singer.params.is_editing(id),
             Self::Volume | Self::Pan => self
                 .mix_id(track)
                 .is_some_and(|id| shared.params.is_editing(id)),
@@ -153,6 +171,7 @@ impl AutoTarget {
             Self::Synth(id) => slot.synth.set(id, value),
             Self::Drums(id) => slot.drums.params.set(id, value),
             Self::Sampler(id) => slot.sampler.params.set(id, value),
+            Self::Singer(id) => slot.singer.params.set(id, value),
             Self::Volume | Self::Pan => match self.mix_id(track) {
                 Some(id) => shared.params.set(id, value),
                 None => Ok(value),
