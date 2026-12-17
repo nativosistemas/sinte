@@ -32,3 +32,33 @@ proptest! {
         }
     }
 }
+
+mod common;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    /// SC-2206: salida finita y acotada con cualquier combinación de parámetros, letras y notas.
+    #[test]
+    fn output_is_finite_and_bounded(
+        values in proptest::collection::vec(0.0_f32..1.0, 23),
+        text in "[a-zñáéíóú \\-_]{1,40}",
+        notes in proptest::collection::vec((30_u8..96, 0.0_f64..0.8, 0.01_f64..0.4), 1..6),
+    ) {
+        use sinte_core::singer::{SingerParamId, Lyric, analyze};
+        let set: Vec<(SingerParamId, f32)> = SingerParamId::ALL
+            .iter()
+            .zip(&values)
+            .map(|(id, v)| {
+                let spec = id.spec();
+                (*id, spec.min + (spec.max - spec.min) * v)
+            })
+            .collect();
+        let text = match Lyric::parse(&text).ok().map(|l| analyze(&l)) {
+            Some(Ok(_)) => text,
+            _ => String::new(),
+        };
+        let x = common::singer::render_notes(48_000, &set, &text, &notes, 1.4, 333);
+        prop_assert!(x.iter().all(|v| v.is_finite() && (-1.0..=1.0).contains(v)));
+    }
+}

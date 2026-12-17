@@ -4,13 +4,29 @@
 //! con qué intensidad; el motor de sonido (`VoiceBackend`) lo convierte en audio. El texto es
 //! dominio puro: sin E/S ni audio.
 
+pub mod articulator;
+pub mod backend;
+pub mod engine;
+pub mod formant;
 pub mod g2p;
+pub mod glottal;
+pub mod link;
 pub mod lyric;
+pub mod params;
 pub mod phones;
+pub mod shared;
 pub mod syllable;
+pub mod timing;
 
+pub use articulator::{Articulator, SungNote};
+pub use backend::{VoiceBackend, VoiceFrame};
+pub use engine::Singer;
+pub use formant::FormantBackend;
+pub use link::{LyricCommand, LyricLink, LyricSender, LyricSheet, lyric_link};
 pub use lyric::{Lyric, LyricError, LyricWarning};
+pub use params::{SingerParamId, SingerParams};
 pub use phones::{Dialect, Phone, PhoneClass, PhonePart};
+pub use shared::SingerShared;
 pub use syllable::{SungSyllable, Syllable, syllabify};
 
 use crate::constants::MAX_SYLLABLES;
@@ -261,6 +277,36 @@ fn word_view(items: &[Item], words: &[String]) -> Result<Vec<AnalyzedWord>, Lyri
     Ok(out)
 }
 
+/// Reparto de la letra sobre notas (data-model, «Cambios en el Studio»).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Assignment {
+    /// Sílaba de cada nota, en el orden en que se pasaron las notas (`None` = canta VOWEL).
+    pub syllables: Vec<Option<SungSyllable>>,
+    /// Sílabas que sobraron.
+    pub unsung: usize,
+}
+
+/// Reparte las sílabas sobre las notas `(inicio, altura)`: en orden de inicio y, en empate, la
+/// más aguda primero (la que suena con prioridad a la última nota).
+pub fn assign(analysis: &LyricAnalysis, notes: &[(u64, u8)]) -> Assignment {
+    let mut order: Vec<usize> = (0..notes.len()).collect();
+    order.sort_by_key(|&i| {
+        notes
+            .get(i)
+            .map_or((u64::MAX, 0), |&(start, pitch)| (start, u8::MAX - pitch))
+    });
+    let mut syllables = vec![None; notes.len()];
+    for (k, &i) in order.iter().enumerate() {
+        if let Some(slot) = syllables.get_mut(i) {
+            *slot = analysis.syllables.get(k).copied();
+        }
+    }
+    Assignment {
+        syllables,
+        unsung: analysis.syllables.len().saturating_sub(notes.len()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,6 +378,25 @@ mod tests {
             }]
         );
         assert_eq!(analysis.words.len(), 1);
+    }
+
+    #[test]
+    fn syllables_are_assigned_in_time_order() {
+        let analysis = analyze(&Lyric::parse("do re mi fa").unwrap()).unwrap();
+        let a = assign(&analysis, &[(960, 62), (0, 60), (1920, 64)]);
+        let text = |s: &Option<SungSyllable>| match s {
+            Some(SungSyllable::Syllable(s)) => s.text().to_owned(),
+            _ => String::new(),
+        };
+        let texts: Vec<String> = a.syllables.iter().map(text).collect();
+        assert_eq!(texts, ["re", "do", "mi"]);
+        assert_eq!(a.unsung, 1);
+        let b = assign(&analysis, &[(0, 60), (0, 67)]);
+        assert_eq!(text(&b.syllables[1]), "do");
+        let few = analyze(&Lyric::parse("la").unwrap()).unwrap();
+        let c = assign(&few, &[(0, 60), (10, 60)]);
+        assert_eq!(c.syllables[1], None);
+        assert_eq!(c.unsung, 0);
     }
 
     #[test]
