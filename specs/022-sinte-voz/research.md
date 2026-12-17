@@ -129,7 +129,7 @@ Fase 0 del plan. Cada decisión tiene su motivo y las alternativas que se descar
      *l, n, s*. «x» = /ks/, y una lista corta de excepciones (`méxico`, `oaxaca`, `texas`, `xavier`)
      usa /x/.
   5. **Yeísmo diferido**: *ll* e *y* consonántica dan el fonema `Phone::Yeismo`. El articulador lo
-     realiza como [ʝ] o [ʃ] según DIALECT **en el momento de cantar**. Cambiar DIALECT no obliga a
+     realiza como [ʝ] (NEUTRO) o [ʒ] (RIOPLATENSE, por defecto) según DIALECT **en el momento de cantar**. Cambiar DIALECT no obliga a
      volver a analizar la letra ni a recompilar la canción del Studio.
 - **Motivo**: el español tiene una ortografía casi fonética, así que las reglas cubren casi todo sin
   diccionario. Las funciones puras se prueban con la tabla de SC-2203.

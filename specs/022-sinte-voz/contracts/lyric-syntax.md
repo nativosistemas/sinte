@@ -68,8 +68,8 @@ fija las reglas por grafía. Además:
 | `guerra` | g e r a | g e r a |
 | `pingüino` | p i ŋ g w i n o | p i ŋ g w i n o |
 | `cielo` | s j e l o | s j e l o |
-| `lluvia` | ʝ u β j a | ʃ u β j a |
-| `yo` | ʝ o | ʃ o |
+| `lluvia` | ʝ u β j a | ʒ u β j a |
+| `yo` | ʝ o | ʒ o |
 | `rey` | r e j | r e j |
 | `ahora` | a o ɾ a | a o ɾ a |
 | `mucho` | m u tʃ o | m u tʃ o |

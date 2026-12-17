@@ -15,7 +15,7 @@ Ruta: `<presets>/voz/<nombre>.json`.
   "version": 1,
   "name": "Soprano",
   "params": {
-    "tension": 0.55, "breath": 0.1, "formant": 0.18, "vowel": "a", "dialect": "neutro",
+    "tension": 0.55, "breath": 0.1, "formant": 0.18, "vowel": "a", "dialect": "rioplatense",
     "vibrato": 45, "vib_rate": 5.8, "vib_delay": 300, "portamento": 60, "vel_sens": 0.5,
     "attack": 10, "decay": 300, "sustain": 1, "release": 120,
     "chorus_mode": "off", "delay_time": 350, "delay_feedback": 0.3, "delay_mix": 0,

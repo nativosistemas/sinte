@@ -85,7 +85,8 @@ prueba de escucha de `quickstart.md` y no tienen criterio de aceptación propio.
 | `X` | x | Fricative | no | 90 | ruido con paso banda de 1600 Hz (BW 600) y 3000 Hz (BW 1000) |
 | `Sh` | ʃ | Fricative | no | 100 | ruido con paso banda de 2800 Hz (BW 1000) y 4500 Hz (BW 2000) |
 | `Yod` | ʝ | Fricative | sí | 60 | F1 300, F2 2200, F3 2900 + ruido débil en 3000 Hz |
-| `Yeismo` | — | — | — | — | se realiza como `Yod` (NEUTRO) o `Sh` (RIOPLATENSE) al cantar (R6) |
+| `Zh` | ʒ | Fricative | sí | 90 | ruido con paso banda de 2800 Hz (BW 1000) y 4500 Hz (BW 2000), −6 dB, más la fuente glotal con F1 300, F2 1900 |
+| `Yeismo` | — | — | — | — | se realiza como `Yod` (NEUTRO) o `Zh` (RIOPLATENSE) al cantar (R6) |
 | `Ch` | tʃ | Affricate | no | 110 | oclusión de 50 ms + fricación de `Sh` de 60 ms |
 | `M` `N` `Ny` `Ng` | m n ɲ ŋ | Nasal | sí | 70 / 60 / 80 / 60 | murmullo F1 250, F2 1100 / 1500 / 2100 / 1300, B 100/200/300, −8 dB |
 | `L` | l | Lateral | sí | 60 | F1 360, F2 1500, F3 2700 |
@@ -171,7 +172,7 @@ Los parámetros marcados con «= Sinte» comparten clave, rango, curva, unidad y
 | 1 | `breath` | BREATH | 0–1 | 0,1 | % lineal |
 | 2 | `formant` | FORMANT | −0,5–0,5 | 0 | % lineal (escala `1 + x`) |
 | 3 | `vowel` | VOWEL | A, E, I, O, U | A | opciones |
-| 4 | `dialect` | DIALECT | NEUTRO, RIOPLATENSE | NEUTRO | opciones |
+| 4 | `dialect` | DIALECT | NEUTRO, RIOPLATENSE | RIOPLATENSE | opciones |
 | 5 | `vibrato` | VIBRATO | 0–100 | 30 | cents |
 | 6 | `vib_rate` | VIB RATE | 3–9 | 5,5 | Hz |
 | 7 | `vib_delay` | VIB DELAY | 0–1000 | 300 | ms |

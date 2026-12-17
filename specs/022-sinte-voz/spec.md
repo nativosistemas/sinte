@@ -37,6 +37,10 @@ propone como enmienda.
   programa, reutilizando `sinte-core`, `sinte-preset`, `sinte-gui` y Sinte Studio.
 - Q: ¿Qué técnica de síntesis usa la v1? → A: Formantes. La concatenativa (bancos de voz grabados) y la
   neuronal quedan fuera de esta spec.
+- Q: ¿Qué historias entran en la primera implementación? → A: Las seis, en un solo PR.
+- Q: ¿Qué dialecto usa Init por defecto? → A: RIOPLATENSE (FR-2204).
+- Q: En RIOPLATENSE, ¿*ll*/*y* sordas [ʃ] o sonoras [ʒ]? → A: Sonoras [ʒ] (FR-2204).
+- Q: ¿Quién hace la prueba de escucha? → A: Una sola persona, el autor del proyecto (SC-2204).
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
@@ -214,7 +218,7 @@ y nunca escriben fuera de la carpeta de trabajo.
   [β ð ɣ] entre vocales; fricativas /f s x/; africada /tʃ/; nasales /m n ɲ/ (con [ŋ] antes de /k g/);
   laterales /l/; vibrantes /ɾ/ y /r/; /ʝ/ para *ll* y *y* consonántica.
 - **FR-2204**: Parámetro DIALECT con dos valores en la v1: NEUTRO (seseo y yeísmo: *ll*/*y* = [ʝ]) y
-  RIOPLATENSE (*ll*/*y* = [ʃ]). La distinción /θ/ y la /ʎ/ quedan fuera de alcance.
+  RIOPLATENSE (*ll*/*y* = [ʒ], sonora). El valor por defecto es RIOPLATENSE. La distinción /θ/ y la /ʎ/ quedan fuera de alcance.
 - **FR-2205**: El resultado del análisis (sílabas, fonemas y qué nota canta cada sílaba) se puede ver sin
   renderizar: `sinte-voz phonemes "<letra>"` lo imprime en IPA.
 
@@ -295,8 +299,8 @@ y nunca escriben fuera de la carpeta de trabajo.
 - **SC-2202**: Vocales: en un render de cada vocal sostenida, F1 y F2 medidos están dentro del ±10 % de los
   valores de la tabla de formantes del `data-model.md`.
 - **SC-2203**: Silabeo y fonemas: la tabla de prueba de la Historia 2 (≥ 200 palabras) pasa al 100 %.
-- **SC-2204**: Inteligibilidad (prueba de escucha manual, documentada en `quickstart.md`): 3 personas que
-  hablan español identifican al menos el 90 % de las vocales aisladas y al menos el 70 % de las palabras de
+- **SC-2204**: Inteligibilidad (prueba de escucha manual, documentada en `quickstart.md`): una persona que
+  habla español (el autor del proyecto) identifica al menos el 90 % de las vocales aisladas y al menos el 70 % de las palabras de
   una lista de 30 palabras cantadas en una sola nota.
 - **SC-2205**: Determinismo: con la misma partitura, preset y frecuencia de muestreo, dos renders son
   idénticos bit a bit, y el render en bloques de cualquier tamaño es igual al render de una vez.

@@ -49,7 +49,7 @@ protocolo de `sinte-mcp`, smoke de GUI y `criterion` (carga DSP)
 y el motor; letra ≤ 4096 caracteres y ≤ 2048 sílabas; partitura ≤ 2048 notas y ≤ 64 KiB; parámetros
 ≤ 64
 
-**Scale/Scope**: 23 parámetros, 1 voz, 30 fonemas, 4 presets de fábrica, unas 5 kLOC nuevas
+**Scale/Scope**: 23 parámetros, 1 voz, 31 fonemas, 4 presets de fábrica, unas 5 kLOC nuevas
 
 ## Decisiones de bajo nivel fijadas (no negociables para los agentes)
 
@@ -61,7 +61,7 @@ y el motor; letra ≤ 4096 caracteres y ≤ 2048 sílabas; partitura ≤ 2048 no
 | Instantánea | `SingerShared: ParamSource<Snapshot = SingerParams>` + `current_syllable: AtomicU32` | `sinte-core::singer::shared` |
 | Texto | `Lyric` validada en la frontera; `analyze` → `LyricAnalysis`; reglas de [lyric-syntax](contracts/lyric-syntax.md); sin E/S, sin dependencias nuevas | `sinte-core::singer::{lyric, syllable, g2p}` |
 | Sílaba en el audio | `Syllable` `Copy` de tamaño fijo (8 fonemas); `SungSyllable` = `Syllable` o `Melisma` | `sinte-core::singer::syllable` |
-| Yeísmo | `Phone::Yeismo` se realiza como `Yod` o `Sh` en el articulador según DIALECT (R6) | `sinte-core::singer::articulator` |
+| Yeísmo | `Phone::Yeismo` se realiza como `Yod` (NEUTRO) o `Zh` (RIOPLATENSE) en el articulador según DIALECT (R6) | `sinte-core::singer::articulator` |
 | Control | `VoiceFrame` cada `SINGER_CONTROL_FRAMES` = 32 frames; dentro del frame, frecuencias y amplitudes suavizadas con `Smoother` | `sinte-core::singer::articulator` |
 | Fuente | KLGLOTT88: fase Q0.32 con `phase.rs`, `f0` en `f64` saturada a [50, 1600] Hz; OQ 0,40–0,80 según TENSION; TL de un polo; `poly_blep` en el cierre; aire = `Noise` × fase abierta; jitter 0,4 % y shimmer 0,3 dB por periodo (R3) | `sinte-core::singer::glottal` |
 | Tracto | 5 `Svf` en cascada (salida LP, `q = F/BW`); rama de fricación con 2 `Svf` BP + paso alto; nasales sin antiformantes (R4) | `sinte-core::singer::formant` |

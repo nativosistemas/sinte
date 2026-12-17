@@ -18,10 +18,10 @@ make fmt lint test
 ```bash
 cargo test -p sinte-core --test singer_syllables      # tabla de ≥ 200 palabras
 cargo run -p sinte-app --bin sinte-voz -- phonemes "canción de cuna"
-cargo run -p sinte-app --bin sinte-voz -- phonemes "yo me llamo" --dialect rioplatense
+cargo run -p sinte-app --bin sinte-voz -- phonemes "yo me llamo"
 ```
 
-Esperado: `can·ción`, y `ʃ o` / `ʃ a m o` en la segunda.
+Esperado: `can·ción`, y `ʒ o` / `ʒ a m o` en la segunda (RIOPLATENSE es el dialecto por defecto; con `--dialect neutro`, `ʝ o` / `ʝ a m o`).
 
 ## 2. Render de una partitura (Historia 1, SC-2201, SC-2205)
 
@@ -90,8 +90,8 @@ cargo test -p sinte-mcp --test protocol -- voz
 1. `cargo run --release -p sinte-app --bin sinte-voz -- render specs/022-sinte-voz/escucha/vocales.json vocales.wav`
    y `… escucha/palabras.json palabras.wav` (5 vocales sueltas en orden aleatorio fijo y 30 palabras
    en una nota cada una).
-2. Tres personas que hablan español escriben lo que oyen, sin ver la lista.
-3. Aprobado si cada una acierta al menos el 90 % de las vocales y el 70 % de las palabras. El resultado
+2. El autor del proyecto escucha y escribe lo que oye, sin ver la lista.
+3. Aprobado si acierta al menos el 90 % de las vocales y el 70 % de las palabras. El resultado
    se anota en `specs/022-sinte-voz/escucha/resultados.md`.
 
 ## 9. Rendimiento (SC-2207)
