@@ -39,7 +39,7 @@ case "$os" in
 esac
 
 # Binario → carpeta (Windows / macOS) con el nombre que ve el usuario.
-programs=("sinte-osc:Sinte Osc" "sinte-drums:Sinte Drums" "sinte-studio:Sinte Studio")
+programs=("sinte-osc:Sinte Osc" "sinte-drums:Sinte Drums" "sinte-studio:Sinte Studio" "sinte-voz:Sinte Voz")
 
 mkdir -p "$out_dir"
 stage="$out_dir/$name"

@@ -1,13 +1,15 @@
 SINTE @VERSION@ para Windows 10/11 (x64)
 ======================================
 
-Este paquete trae tres programas y un plugin, cada uno en su carpeta:
+Este paquete trae cuatro programas y un plugin, cada uno en su carpeta:
 
   Sinte Osc\sinte-osc.exe         Sintetizador de un oscilador: filtro, LFO, efectos
                                   y presets. Se toca con el teclado del ordenador o MIDI.
   Sinte Drums\sinte-drums.exe     Caja de ritmos de síntesis con secuenciador de 16 pasos.
-  Sinte Studio\sinte-studio.exe   Estudio: toca en vivo pistas de Sinte y Sinte Drums,
+  Sinte Studio\sinte-studio.exe   Estudio: toca en vivo pistas de Sinte, Drums y Voz,
                                   grábalas y exporta la canción a WAV.
+  Sinte Voz\sinte-voz.exe         Voz cantada: escribe una letra en español y cántala
+                                  con el teclado, MIDI o una partitura; renderiza a WAV.
   Plugins\                        Sinte.clap y Sinte.vst3, para usar «Sinte» y
                                   «Sinte Drums» dentro de un DAW (Reaper, Bitwig, Cubase...).
 
@@ -50,5 +52,6 @@ AYUDA EN LA TERMINAL
 
   "Sinte Osc\sinte-osc.exe" --help
   "Sinte Drums\sinte-drums.exe" render --preset "808 Basic" --bars 4 ritmo.wav
+  "Sinte Voz\sinte-voz.exe" phonemes "can-ta y no llo-res"
 
 Licencia: MIT o Apache-2.0, a tu elección (LICENSE-MIT, LICENSE-APACHE).

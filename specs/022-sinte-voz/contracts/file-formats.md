@@ -18,7 +18,7 @@ Ruta: `<presets>/voz/<nombre>.json`.
     "tension": 0.55, "breath": 0.1, "formant": 0.18, "vowel": "a", "dialect": "rioplatense",
     "vibrato": 45, "vib_rate": 5.8, "vib_delay": 300, "portamento": 60, "vel_sens": 0.5,
     "attack": 10, "decay": 300, "sustain": 1, "release": 120,
-    "chorus_mode": "off", "delay_time": 350, "delay_feedback": 0.3, "delay_mix": 0,
+    "chorus_mode": 0, "delay_time": 350, "delay_feedback": 0.3, "delay_mix": 0,
     "reverb_size": 0.6, "reverb_damp": 0.4, "reverb_mix": 0.25,
     "volume": 0.8, "pan": 0
   }
@@ -28,6 +28,7 @@ Ruta: `<presets>/voz/<nombre>.json`.
 - Un parámetro que falta toma su valor por defecto (los presets de la 022 cargan en la 023 cuando
   aparezca `engine`).
 - Las opciones se guardan por clave: `vowel` ∈ `a e i o u`; `dialect` ∈ `neutro rioplatense`.
+  `chorus_mode` se guarda como número (0 = OFF, 1 = I, 2 = II, 3 = I+II), igual que en los presets de Sinte.
 - La letra **nunca** forma parte del preset (FR-2214).
 
 ## Partitura: `sinte-voz-score` v1

@@ -8,7 +8,7 @@ data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps_dir="$data_dir/applications"
 icons_dir="$data_dir/icons/hicolor"
 
-for program in sinte-osc sinte-drums sinte-studio; do
+for program in sinte-osc sinte-drums sinte-studio sinte-voz; do
   rm -f "$bin_dir/$program" "$apps_dir/$program.desktop"
   for size in 16x16 32x32 48x48 256x256; do
     rm -f "$icons_dir/$size/apps/$program.png"

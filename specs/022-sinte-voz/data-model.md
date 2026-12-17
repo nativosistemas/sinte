@@ -42,7 +42,7 @@ alfabeto del español (a–z, á é í ó ú ü ñ) se descarta y produce un avi
 |-------|------|-----------|
 | `phones` | `[Phone; MAX_PHONES_PER_SYLLABLE]` (8) | solo se leen los `len` primeros |
 | `len` | `u8` | `1..=8` |
-| `nucleus` | `(u8, u8)` | rango `[desde, hasta)` dentro de `phones`; contiene exactamente una vocal y sus semivocales |
+| `nucleus` | `(u8, u8)` | rango `[desde, hasta)` dentro de `phones`; contiene al menos una vocal y sus semivocales (dos o más vocales con sinalefa o `_`) |
 | `text` | `[u8; 16]` + `u8` de largo | texto de la sílaba para el panel (recortado a 16 bytes UTF-8 en un límite de carácter) |
 
 Antes del núcleo van las consonantes de ataque y después, las de coda. Una sílaba de 9 fonemas o
@@ -54,12 +54,14 @@ más (no existe en español) se rechaza con `LyricError::SyllableTooLong`.
 |----------|-------------------|
 | `Empty` | «La letra está vacía.» |
 | `TooLong` | «La letra tiene más de 4096 caracteres.» |
+| `ControlChar { position }` | «La letra tiene un carácter de control en la posición `<n>`.» |
 | `TooManySyllables` | «La letra tiene más de 2048 sílabas.» |
 | `SyllableTooLong { word }` | «No se puede cantar la sílaba de «`<word>`»: tiene demasiados sonidos.» |
-| `BadJoin { position }` | «El `_` de la posición `<n>` tiene que estar entre dos sílabas.» |
+| `BadJoin { position }` | «El `_` de la posición `<n>` tiene que estar entre dos vocales.» |
 | `BadCut { word }` | «El corte manual de «`<word>`» deja una parte sin vocal.» |
 
-`LyricWarning`: `IgnoredChar { ch, position }` («Se ignoró «`<c>`» en la posición `<n>`.») y
+`LyricWarning`: `IgnoredChar { ch, position }` («Se ignoró «`<c>`» en la posición `<n>`.»),
+`IgnoredWord { word, position }` («Se ignoró «`<w>`» en la posición `<n>`: no tiene vocal.») y
 `UnsungSyllables { count }` («`<n>` sílabas quedaron sin nota.»).
 
 ## Fonemas
@@ -124,7 +126,9 @@ prueba de escucha de `quickstart.md` y no tienen criterio de aceptación propio.
 | `note` | `Note` | 0–127 |
 | `velocity` | `u8` | 1–127 |
 | `syllable` | `Option<SungSyllable>` | `None` = canta la vocal de VOWEL |
-| `length` | `Option<u32>` | frames hasta el Note Off, si se conocen (render y Studio); `None` en vivo |
+
+El final de la nota no viaja en `SungNote`: el render y el Studio lo programan aparte con
+`Singer::schedule_off(note, due_in)`, que el articulador usa para colocar la coda antes del Note Off.
 
 ### Cola de agenda
 
@@ -151,11 +155,12 @@ una hoja nueva.
 | `from`, `to` | `Phone` | fonemas entre los que se está pasando (ya sin `Yeismo`) |
 | `blend` | `f32` | 0–1: avance de la transición de `from` a `to` |
 | `f0_hz` | `f64` | `[VOICE_MIN_HZ, VOICE_MAX_HZ]` = [50, 1600], con portamento y vibrato aplicados |
-| `voicing` | `f32` | 0–1 (amplitud de la fuente glotal; 0 en sordas y silencio) |
-| `frication` | `f32` | 0–1 (amplitud de la rama de ruido) |
 | `level` | `f32` | 0–1 (envolvente ADSR × velocidad) |
 | `breath`, `tension` | `f32` | 0–1 (de los parámetros) |
 | `formant_scale` | `f32` | `1 + FORMANT` = [0,5, 1,5] |
+
+La sonoridad y el ruido de fricción no viajan en el frame: `FormantBackend` los saca de la clase
+de `from` y `to` (`phones::formant_target`) y los mezcla con `blend`.
 
 Estados del articulador por nota: `Idle → Onset → Nucleus → Coda → Release → Idle`. Una nota nueva
 en legato salta de `Nucleus` o `Coda` al `Onset` de la siguiente sin pasar por `Release`

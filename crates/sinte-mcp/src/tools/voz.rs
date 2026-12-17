@@ -14,7 +14,9 @@ use crate::render::{
 use crate::workspace::{FileKind, Workspace};
 use serde_json::{Value, json};
 use sinte_core::singer::{Dialect, Lyric, SingerParamId, SungSyllable, analyze, assign};
-use sinte_preset::singer::{Score, ScoreSound, SingerPreset, singer_to_json};
+use sinte_preset::singer::{
+    LyricOrigin, Score, ScoreSound, SingerPreset, analyze_logged, singer_to_json,
+};
 use sinte_preset::validate_name;
 
 /// Tempo por defecto de una partitura.
@@ -160,7 +162,8 @@ fn inline_score(workspace: &Workspace, args: &Args, name: &str) -> ToolResult<Sc
 
 /// Cómo quedó la letra sobre las notas: `[{note_index, text, phonemes}]`.
 fn syllables_report(score: &Score) -> ToolResult<(Vec<Value>, Vec<String>)> {
-    let analysis = analyze(&score.lyric).map_err(|e| ToolError::new(e.to_string()))?;
+    let analysis = analyze_logged(&score.lyric, LyricOrigin::Mcp)
+        .map_err(|e| ToolError::new(e.to_string()))?;
     let starts: Vec<(u64, u8)> = score
         .notes
         .iter()

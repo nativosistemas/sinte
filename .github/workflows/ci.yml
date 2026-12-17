@@ -112,6 +112,10 @@ jobs:
         run: xvfb-run -a cargo run --locked -p sinte-app --bin sinte-sampler -- --log-format json play --no-midi --screenshot sampler-smoke.ppm
         env: { WAYLAND_DISPLAY: "" }
       - run: test -s sampler-smoke.ppm
+      - name: Lo mismo con Sinte Voz (spec 022)
+        run: xvfb-run -a cargo run --locked -p sinte-app --bin sinte-voz -- --log-format json play --no-midi --lyric "can-ta" --screenshot voz-smoke.ppm
+        env: { WAYLAND_DISPLAY: "" }
+      - run: test -s voz-smoke.ppm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: gui-smoke, path: "*-smoke.ppm" }
 

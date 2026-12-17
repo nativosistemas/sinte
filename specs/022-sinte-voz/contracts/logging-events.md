@@ -7,13 +7,17 @@ por encima de `DEBUG` (puede ser texto privado del usuario): los eventos llevan 
 
 | `event` | Nivel | Campos | Emisor |
 |---------|-------|--------|--------|
-| `lyric_analyzed` | DEBUG | `chars`, `syllables`, `warnings`, `elapsed_us`, `origin` (`gui` \| `score` \| `project` \| `cli` \| `mcp`) | quien analiza |
-| `lyric_rejected` | WARN | `reason` (variante de `LyricError`), `origin` | quien analiza |
+| `lyric_analyzed` | DEBUG | `chars`, `syllables`, `warnings`, `elapsed_us`, `origin` (`gui` \| `score` \| `cli` \| `mcp`) | quien analiza (`sinte_preset::singer::analyze_logged`) |
+| `lyric_rejected` | WARN | `reason` (`LyricError::kind`: `empty`, `too_long`, `control_char`, `too_many_syllables`, `syllable_too_long`, `bad_join`, `bad_cut`), `origin` | quien analiza |
 | `lyric_sheet_sent` | DEBUG | `syllables` | gui |
 | `lyric_unsung` | INFO | `count`, `origin` (sílabas sin nota) | quien reparte |
-| `singer_schedule_overflow` | WARN | `dropped` (diferencia del contador `dropped_events`, leída por el monitor) | monitor |
 | `render_started` | INFO | `score`, `preset`, `notes`, `syllables`, `sample_rate`, `output` | render |
 | `render_finished` | INFO | `frames`, `elapsed_ms`, `output` | render |
 | `preset_loaded`, `preset_saved`, `preset_error`, `preset_list_failed` | — | los mismos campos que en Sinte (`PresetBar<SingerFormat>`) | gui |
+
+Una nota que no cabe en la agenda de la voz suma al contador `dropped_events` y el monitor la
+informa con el evento común `note_events_dropped` (no hay un evento propio de la voz).
+El estudio compila la letra de sus clips en `sinte-core`, que no registra logs: ahí no hay
+`lyric_analyzed` (el valor `project` de `LyricOrigin` queda reservado).
 
 `engine_metrics` usa `active_voices` = 1 si la voz suena y 0 si no.

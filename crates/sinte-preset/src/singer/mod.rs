@@ -3,6 +3,7 @@
 
 pub mod factory;
 pub mod format;
+pub mod log;
 pub mod score;
 
 pub use factory::{singer_factory, singer_factory_names, singer_factory_presets};
@@ -10,6 +11,7 @@ pub use format::{
     SINGER_FORMAT_ID, SingerFormat, SingerPreset, singer_from_json, singer_from_value,
     singer_to_json,
 };
+pub use log::{LyricOrigin, analyze_logged, parse_and_analyze_logged};
 pub use score::{DecodedScore, SCORE_FORMAT_ID, Score, ScoreError, ScoreNote, ScoreSound};
 
 use crate::library::PresetLibraryOf;

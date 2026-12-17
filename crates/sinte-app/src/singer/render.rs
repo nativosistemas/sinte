@@ -5,10 +5,11 @@ use super::cli::SingerRenderArgs;
 use crate::render::{RenderError, RenderSummary};
 use crate::studio::render::{StudioRenderRequest, render_to_wav};
 use sinte_core::SampleRate;
-use sinte_core::singer::{Dialect, LyricWarning, analyze, assign};
+use sinte_core::singer::{Dialect, LyricWarning, assign};
 use sinte_preset::PresetError;
 use sinte_preset::singer::{
-    Score, ScoreSound, SingerFormat, SingerPreset, singer_factory, singer_library,
+    LyricOrigin, Score, ScoreSound, SingerFormat, SingerPreset, analyze_logged, singer_factory,
+    singer_library,
 };
 use std::path::Path;
 
@@ -71,7 +72,8 @@ impl SingerRenderRequest {
             (None, ScoreSound::Preset(name)) => resolve_preset(name)?,
             (None, ScoreSound::Params(preset)) => preset.clone(),
         };
-        warnings.extend(lyric_warnings(&score));
+        let (lyric_warnings, syllables) = lyric_report(&score);
+        warnings.extend(lyric_warnings);
         let project = score.to_project(&preset)?;
         let studio = StudioRenderRequest::new(
             project,
@@ -85,6 +87,7 @@ impl SingerRenderRequest {
             score = %score.name,
             preset = %preset.name,
             notes = score.notes.len(),
+            syllables,
             sample_rate = sample_rate.hz(),
             output = %args.output.display(),
         );
@@ -92,10 +95,10 @@ impl SingerRenderRequest {
     }
 }
 
-/// Avisos de la letra: caracteres ignorados y sílabas sin nota.
-pub fn lyric_warnings(score: &Score) -> Vec<String> {
-    let Ok(analysis) = analyze(&score.lyric) else {
-        return Vec::new();
+/// Avisos de la letra (caracteres ignorados y sílabas sin nota) y número de sílabas.
+pub fn lyric_report(score: &Score) -> (Vec<String>, usize) {
+    let Ok(analysis) = analyze_logged(&score.lyric, LyricOrigin::Score) else {
+        return (Vec::new(), 0);
     };
     let starts: Vec<(u64, u8)> = score
         .notes
@@ -108,7 +111,7 @@ pub fn lyric_warnings(score: &Score) -> Vec<String> {
         tracing::info!(event = "lyric_unsung", count = unsung, origin = "score");
         warnings.push(LyricWarning::UnsungSyllables { count: unsung }.to_string());
     }
-    warnings
+    (warnings, analysis.syllables.len())
 }
 
 /// Renderiza a WAV.

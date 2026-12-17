@@ -35,7 +35,8 @@ Mismas opciones que `sinte play`: `--midi-port`, `--no-midi`, `--metrics-interva
 | `--force` | flag | — | false (no sobrescribe) |
 
 - La partitura se convierte en un proyecto de una pista VOZ y se renderiza con
-  `sinte_preset::studio::render` (research R10). El WAV dura hasta la última nota más `--tail`.
+  `sinte_preset::studio::render` (research R10). El WAV dura hasta el final del compás de la
+  última nota (el clip ocupa compases enteros, como en el estudio) más `--tail`.
 - La salida estándar informa los avisos de la letra (`LyricWarning`), uno por línea.
 - La misma partitura con las mismas opciones produce los mismos bytes (SC-2205).
 

@@ -13,7 +13,7 @@ Rutas nuevas:
 | Partitura | `<carpeta>/voz/scores/<name>.json` |
 
 `list_files` gana `"voz": {"user": […], "factory": […], "scores": […]}`. `list_parameters` acepta
-`instrument: "voz"`.
+`program: "voz"`. `studio_save_project` acepta pistas `"kind": "voz"` y `"lyric"` en sus clips.
 
 ## `voz_save_preset`
 

@@ -46,6 +46,21 @@ pub enum LyricError {
     },
 }
 
+impl LyricError {
+    /// Nombre estable de la variante, para los logs (`lyric_rejected.reason`).
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Empty => "empty",
+            Self::TooLong => "too_long",
+            Self::ControlChar { .. } => "control_char",
+            Self::TooManySyllables => "too_many_syllables",
+            Self::SyllableTooLong { .. } => "syllable_too_long",
+            Self::BadJoin { .. } => "bad_join",
+            Self::BadCut { .. } => "bad_cut",
+        }
+    }
+}
+
 /// Aviso: la letra se canta igual, pero algo se ignoró o quedó sin cantar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LyricWarning {

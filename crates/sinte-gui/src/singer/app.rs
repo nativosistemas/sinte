@@ -19,8 +19,8 @@ use crate::widgets::meter::MeterBallistics;
 use crate::widgets::{frame, paint};
 use egui::{Align2, Ui};
 use sinte_core::NoteSink;
-use sinte_core::singer::{Lyric, LyricSender, LyricSheet, SingerShared, SungSyllable, analyze};
-use sinte_preset::singer::{SingerFormat, SingerLibrary};
+use sinte_core::singer::{Lyric, LyricSender, LyricSheet, SingerShared, SungSyllable};
+use sinte_preset::singer::{LyricOrigin, SingerFormat, SingerLibrary, parse_and_analyze_logged};
 use std::sync::Arc;
 
 /// Marca de la cabecera.
@@ -113,9 +113,9 @@ impl LyricState {
             "Sin letra: se canta la vocal de VOWEL".clone_into(&mut self.status);
             return;
         }
-        let result = Lyric::parse(&self.text).and_then(|l| analyze(&l));
+        let result = parse_and_analyze_logged(&self.text, LyricOrigin::Gui);
         match result {
-            Ok(analysis) => {
+            Ok((_, analysis)) => {
                 self.syllables = analysis
                     .syllables
                     .iter()
@@ -231,8 +231,12 @@ impl SingerApp {
 
     fn send_pending(&mut self) {
         if let (Some(sheet), Some(sender)) = (self.pending.take(), self.ctx.lyrics.as_mut()) {
+            let syllables = sheet.len();
             // Cola llena: se reintenta en el siguiente frame.
             self.pending = sender.send(sheet).err();
+            if self.pending.is_none() {
+                tracing::debug!(event = "lyric_sheet_sent", syllables);
+            }
         }
     }
 

@@ -1,19 +1,20 @@
 # Sinte
 
-Cuatro programas de música escritos en Rust, más un plugin para DAW:
+Cinco programas de música escritos en Rust, más un plugin para DAW:
 
 | Programa | Binario | Qué es |
 |----------|---------|--------|
 | **Sinte Osc** | `sinte-osc` | Sintetizador de un oscilador: filtro, LFO, efectos y presets |
 | **Sinte Drums** | `sinte-drums` | Caja de ritmos de síntesis con secuenciador de 16 pasos |
 | **Sinte Sampler** | `sinte-sampler` | Sampler: carga un WAV y tócalo por todo el teclado, con ADSR, filtro y efectos |
-| **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte, Sinte Drums y Sinte Sampler, grábalas y exporta a WAV |
+| **Sinte Voz** | `sinte-voz` | Voz cantada: escribe una letra en español y cántala sobre una melodía, por síntesis de formantes |
+| **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte, Sinte Drums, Sinte Sampler y Sinte Voz, grábalas y exporta a WAV |
 | **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte», «Sinte Drums» y «Sinte Sampler» dentro de un DAW |
 | **Sinte web** | `sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web` | Sinte Osc, Drums, Sampler y Studio en el navegador, con WebAssembly ([ver abajo](#sinte-en-el-navegador)) |
 
 ## Descargar
 
-En [Releases](../../releases) hay un paquete por sistema, con los tres programas (cada uno con su
+En [Releases](../../releases) hay un paquete por sistema, con Sinte Osc, Drums, Studio y Voz (cada uno con su
 icono), los plugins y un `LEEME.txt` con las instrucciones:
 
 | Archivo | Sistema |
@@ -208,9 +209,48 @@ cargo run --release -p sinte-app --bin sinte-sampler -- render --sample mi-sonid
 
 `sinte-sampler presets` lista los presets de fábrica y de usuario.
 
+## Sinte Voz: voz cantada
+
+`sinte-voz` canta una letra en español sobre una melodía (spec 022), en la línea de Synthesizer V u
+OpenUtau pero sin bancos de voz grabados: la voz sale de un modelo de la garganta (fuente glotal y
+filtros de formantes), así que el programa es chico, determinista y funciona en tiempo real.
+
+- **Letra**: se escribe tal cual se canta («can-ta y no llo-res»). El programa la separa en sílabas y
+  la pronuncia con reglas del español; una sílaba por nota. `-` corta una palabra a mano, un `-` suelto
+  alarga la sílaba anterior sobre la nota siguiente (melisma) y `_` une dos vocales en una nota.
+- **Dialecto**: rioplatense por defecto («ll» e «y» como [ʒ], seseo) o neutro ([ʝ]).
+- **Sonido**: TENSION y BREATH de la voz, FORMANT (más grave o más aguda de timbre), vocal por defecto,
+  vibrato, portamento, sensibilidad a la velocidad, ADSR y los efectos de Sinte (chorus, delay, reverb).
+  4 presets de fábrica: Init, Tenor, Soprano y Susurro.
+- **En vivo**: escribe la letra en el panel y toca: cada nota canta la sílaba siguiente.
+- **Partituras** en JSON (`sinte-voz-score`): letra, notas en negras, tempo, sonido y dialecto. Se
+  renderizan a WAV sin audio ni pantalla, con el mismo motor que el estudio.
+- Pista **VOZ** en Sinte Studio, con la letra en cada clip y las sílabas visibles en la línea de tiempo.
+- **Límites**: solo español; una voz por pista (monofónica); suena sintética (como un vocoder de
+  formantes, no como una voz grabada). Un segundo motor concatenativo queda para la spec 023.
+
+```bash
+make voz-run                                                   # abre el panel
+cargo run --release -p sinte-app --bin sinte-voz -- play --lyric "can-ta y no llo-res"
+cargo run --release -p sinte-app --bin sinte-voz -- render specs/022-sinte-voz/escucha/cielito.json cielito.wav
+cargo run --release -p sinte-app --bin sinte-voz -- phonemes "yo me llamo"   # sílabas y fonemas
+```
+
+Una partitura mínima:
+
+```json
+{ "format": "sinte-voz-score", "version": 1, "name": "Hola", "tempo": 100,
+  "sound": { "preset": "Tenor" }, "lyric": "o-la mun-do",
+  "notes": [ { "note": 60, "start": 0, "length": 1 }, { "note": 62, "start": 1, "length": 1 },
+             { "note": 64, "start": 2, "length": 1 }, { "note": 60, "start": 3, "length": 2 } ] }
+```
+
+`sinte-voz presets` lista los presets de fábrica y de usuario (subcarpeta `voz/` del directorio de
+presets). Formatos y comandos: [specs/022-sinte-voz/contracts](specs/022-sinte-voz/contracts).
+
 ## Sinte Studio: tocar en vivo y grabar
 
-`sinte-studio` junta pistas de Sinte, Sinte Drums y Sinte Sampler en un estudio pequeño (spec 010): tocas en vivo
+`sinte-studio` junta pistas de Sinte, Sinte Drums, Sinte Sampler y Sinte Voz en un estudio pequeño (spec 010): tocas en vivo
 la pista seleccionada (teclado del ordenador o MIDI), grabas lo que tocas como clips en una línea de
 tiempo, mezclas y exportas la canción a WAV.
 
@@ -324,9 +364,10 @@ Sin `--dir` usa el directorio de presets de Sinte, así que lo que guarda aparec
 | `osc_save_preset`, `osc_render` | Preset de Sinte Osc; tocar notas y guardar el WAV |
 | `drums_save_kit`, `drums_render` | Kit con patrones de 16 pasos; tocar un patrón N compases |
 | `sampler_save_preset`, `sampler_render` | Preset con un sample de fábrica o un `.wav` de `samples/` |
+| `voz_save_preset`, `voz_save_score`, `voz_render` | Preset de Sinte Voz; partitura con letra (y cómo se reparten las sílabas); cantarla a WAV |
 | `studio_save_project`, `studio_export` | Proyecto de hasta 8 pistas con clips; exportar la canción |
 
-Escribe solo dentro de la carpeta (`drums/`, `sampler/`, `projects/`, `wav/`), no sobrescribe nada
+Escribe solo dentro de la carpeta (`drums/`, `sampler/`, `voz/`, `projects/`, `wav/`), no sobrescribe nada
 sin `overwrite: true` y nunca borra archivos. Los renders duran como mucho 60 s (5 min para Studio).
 
 ## Arquitectura
@@ -376,6 +417,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 018: Sinte Studio en el navegador | [specs/018-web-studio/spec.md](specs/018-web-studio/spec.md) |
 | Spec 019: Sinte en el navegador publicado en GitHub Pages | [specs/019-web-pages/spec.md](specs/019-web-pages/spec.md) |
 | Spec 020: servidor MCP para Osc, Drums, Sampler y Studio | [specs/020-mcp-server/spec.md](specs/020-mcp-server/spec.md) |
+| Spec 022: voz cantada «Sinte Voz» | [specs/022-sinte-voz/spec.md](specs/022-sinte-voz/spec.md) |
 | Plan técnico (decisiones de bajo nivel fijadas) | [specs/001-single-oscillator-synth/plan.md](specs/001-single-oscillator-synth/plan.md) |
 | Investigación / modelo de datos / contratos | `research.md`, `data-model.md`, `contracts/` |
 | Tareas | [specs/001-single-oscillator-synth/tasks.md](specs/001-single-oscillator-synth/tasks.md) |

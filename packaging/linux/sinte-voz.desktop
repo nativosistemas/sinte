@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Sinte Voz
+GenericName=Voz cantada
+Comment=Canta una letra en español sobre una melodía, con síntesis de formantes
+Exec=@BINDIR@/sinte-voz
+Icon=sinte-voz
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=Sinte;Voz;Canto;Voice;Singing;Vocaloid;
+StartupWMClass=sinte-voz

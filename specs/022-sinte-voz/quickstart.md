@@ -87,9 +87,9 @@ cargo test -p sinte-mcp --test protocol -- voz
 
 ## 8. Prueba de escucha (SC-2204, manual)
 
-1. `cargo run --release -p sinte-app --bin sinte-voz -- render specs/022-sinte-voz/escucha/vocales.json vocales.wav`
-   y `… escucha/palabras.json palabras.wav` (5 vocales sueltas en orden aleatorio fijo y 30 palabras
-   en una nota cada una).
+1. `make voz-escucha` (o `cargo run --release -p sinte-app --bin sinte-voz -- render specs/022-sinte-voz/escucha/vocales.json vocales.wav`
+   y `… escucha/palabras.json palabras.wav`): 5 vocales sueltas en orden aleatorio fijo y 30 palabras
+   en una sola nota, en `target/escucha`.
 2. El autor del proyecto escucha y escribe lo que oye, sin ver la lista.
 3. Aprobado si acierta al menos el 90 % de las vocales y el 70 % de las palabras. El resultado
    se anota en `specs/022-sinte-voz/escucha/resultados.md`.
