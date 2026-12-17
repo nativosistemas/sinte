@@ -296,3 +296,74 @@ pub const WEB_AUDIO_CHANNELS: u16 = 2;
 pub const WEB_AUDIO_SAMPLE_RATE_HZ: u32 = 48_000;
 /// Tamaño de cada búfer de Web Audio, en frames: ≈ 21 ms a 48 kHz (research R3 de la spec 015).
 pub const WEB_AUDIO_BUFFER_FRAMES: u32 = 1_024;
+
+// --- Sinte Voz (spec 022) ---
+
+/// Caracteres máximos de una letra.
+pub const MAX_LYRIC_CHARS: usize = 4096;
+/// Sílabas máximas de una letra.
+pub const MAX_SYLLABLES: usize = 2048;
+/// Fonemas máximos de una sílaba (tamaño fijo de `Syllable`).
+pub const MAX_PHONES_PER_SYLLABLE: usize = 8;
+/// Bytes UTF-8 máximos del texto de una sílaba que se guarda para el panel.
+pub const SYLLABLE_TEXT_BYTES: usize = 16;
+/// Notas máximas de una partitura.
+pub const MAX_SCORE_NOTES: usize = 2048;
+/// Periodo del control de la voz (`VoiceFrame`), en frames.
+pub const SINGER_CONTROL_FRAMES: usize = 32;
+/// Capacidad de la agenda de notas de la voz.
+pub const SINGER_SCHEDULE_CAPACITY: usize = 16;
+/// Anticipación con la que el Studio agenda las notas de una pista VOZ, en milisegundos.
+pub const SINGER_LOOKAHEAD_MS: f32 = 500.0;
+/// Adelanto máximo de las consonantes de ataque respecto de la nota, en milisegundos.
+pub const MAX_ONSET_LEAD_MS: f32 = 250.0;
+/// Duración máxima del ataque comprimido al cantar en vivo, en milisegundos.
+pub const LIVE_ONSET_MAX_MS: f32 = 40.0;
+/// Vocal mínima que se deja a una nota, en milisegundos.
+pub const MIN_VOWEL_MS: f32 = 30.0;
+/// Duración de una semivocal dentro del núcleo, en milisegundos.
+pub const GLIDE_MS: f32 = 40.0;
+/// Transición entre dos vocales, en milisegundos.
+pub const TRANSITION_VV_MS: f32 = 60.0;
+/// Transición de una consonante a una vocal, en milisegundos.
+pub const TRANSITION_CV_MS: f32 = 40.0;
+/// Transición de una vocal a una consonante, en milisegundos.
+pub const TRANSITION_VC_MS: f32 = 30.0;
+/// Golpes de la vibrante múltiple /r/.
+pub const TRILL_TAPS: usize = 3;
+/// Duración de cada golpe de la vibrante, en milisegundos.
+pub const TAP_MS: f32 = 25.0;
+/// Vocal neutra entre los golpes de la vibrante múltiple, en milisegundos.
+pub const TRILL_GAP_MS: f32 = 30.0;
+/// Resonadores de la cascada de formantes.
+pub const FORMANT_COUNT: usize = 5;
+/// Frecuencia fundamental mínima de la voz, en Hz.
+pub const VOICE_MIN_HZ: f64 = 50.0;
+/// Frecuencia fundamental máxima de la voz, en Hz.
+pub const VOICE_MAX_HZ: f64 = 1600.0;
+/// Cociente de apertura de la glotis con TENSION al 100 %.
+pub const GLOTTAL_OQ_TENSE: f32 = 0.40;
+/// Cociente de apertura de la glotis con TENSION al 0 %.
+pub const GLOTTAL_OQ_LAX: f32 = 0.80;
+/// Variación aleatoria del periodo glotal (jitter), fracción del periodo.
+pub const GLOTTAL_JITTER_RATIO: f64 = 0.004;
+/// Variación aleatoria de la amplitud glotal (shimmer), en dB.
+pub const GLOTTAL_SHIMMER_DB: f32 = 0.3;
+/// Corte de la inclinación espectral con TENSION al 100 %, en Hz.
+pub const GLOTTAL_TILT_TENSE_HZ: f64 = 6000.0;
+/// Corte de la inclinación espectral con TENSION al 0 %, en Hz.
+pub const GLOTTAL_TILT_LAX_HZ: f64 = 1500.0;
+/// Entrada gradual del vibrato, en milisegundos.
+pub const VIBRATO_FADE_MS: f32 = 200.0;
+/// Rango de la velocidad con VEL SENS al 100 %, en dB.
+pub const SINGER_VELOCITY_RANGE_DB: f32 = 24.0;
+/// Aumento máximo de la tensión con la velocidad.
+pub const VEL_TENSION_BOOST: f32 = 0.2;
+/// Capacidad de la cola de letras de la voz en vivo (ida y retiro).
+pub const SINGER_LYRIC_QUEUE_CAPACITY: usize = 2;
+/// Release por defecto de la voz, en milisegundos.
+pub const SINGER_DEFAULT_RELEASE_MS: f32 = 120.0;
+/// Ataque por defecto de la voz, en milisegundos.
+pub const SINGER_DEFAULT_ATTACK_MS: f32 = 10.0;
+/// Semilla del ruido de la voz al empezar un render.
+pub const SINGER_NOISE_SEED: u64 = 0x5EED_0022;

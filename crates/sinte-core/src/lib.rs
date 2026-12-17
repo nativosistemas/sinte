@@ -32,6 +32,7 @@ pub mod polyblep;
 pub mod reverb;
 pub mod sampler;
 pub mod shaper;
+pub mod singer;
 pub mod smoother;
 pub mod string;
 pub mod studio;
