@@ -350,7 +350,7 @@ mod tests {
     #[test]
     fn reads_the_contract_example() {
         let d = Score::from_json(CIELITO).unwrap();
-        assert!(d.warnings.is_empty());
+        assert_eq!(d.warnings, Vec::<String>::new());
         let s = d.score;
         assert!((s.tempo - 96.0).abs() < f32::EPSILON);
         assert_eq!(s.sound, ScoreSound::Preset("Tenor".into()));

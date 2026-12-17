@@ -67,7 +67,7 @@ fn an_underscore_joins_two_syllables() {
 #[test]
 fn punctuation_is_ignored_without_warning() {
     let analysis = analyze(&Lyric::parse("¡Ay, ay! «canta» (y no) llores.").unwrap()).unwrap();
-    assert!(analysis.warnings.is_empty());
+    assert_eq!(analysis.warnings, []);
     assert_eq!(analysis.syllables.len(), 8);
 }
 
