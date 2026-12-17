@@ -1,0 +1,38 @@
+{
+  "format": "sinte-voz-score",
+  "version": 1,
+  "name": "Escucha - vocales",
+  "tempo": 90,
+  "sound": {
+    "preset": "Init"
+  },
+  "dialect": "rioplatense",
+  "lyric": "e a u i o",
+  "notes": [
+    {
+      "note": 57,
+      "start": 0.0,
+      "length": 1.5
+    },
+    {
+      "note": 57,
+      "start": 3.0,
+      "length": 1.5
+    },
+    {
+      "note": 57,
+      "start": 6.0,
+      "length": 1.5
+    },
+    {
+      "note": 57,
+      "start": 9.0,
+      "length": 1.5
+    },
+    {
+      "note": 57,
+      "start": 12.0,
+      "length": 1.5
+    }
+  ]
+}

@@ -67,6 +67,9 @@ pub enum RenderError {
     /// No hay sample que renderizar (spec 014).
     #[error("el preset «{0}» no tiene sample; usa --sample")]
     NoSample(String),
+    /// Partitura de Sinte Voz ilegible o con una letra que no se puede cantar (spec 022).
+    #[error(transparent)]
+    Score(#[from] sinte_preset::singer::ScoreError),
     /// Error de E/S o de codificación WAV.
     #[error("no se pudo escribir el WAV: {0}")]
     Io(String),
@@ -75,7 +78,7 @@ pub enum RenderError {
 impl RenderError {
     /// `true` si es un error de uso (código de salida 2).
     pub const fn is_usage(&self) -> bool {
-        !matches!(self, Self::Io(_) | Self::Sample(_))
+        !matches!(self, Self::Io(_) | Self::Sample(_) | Self::Score(_))
     }
 }
 

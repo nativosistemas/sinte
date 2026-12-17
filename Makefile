@@ -1,7 +1,7 @@
 # Gates locales equivalentes a CI. `make ci` debe pasar antes de abrir un PR.
 CARGO ?= cargo
 
-.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke windows package web mcp
+.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke voz-run voz-render voz-smoke voz-escucha windows package web mcp
 
 fmt:
 	$(CARGO) fmt --all
@@ -58,6 +58,21 @@ sampler-render:
 
 sampler-smoke:
 	$(CARGO) run -p sinte-app --bin sinte-sampler -- play --no-midi --screenshot sampler-smoke.ppm
+
+# Voz cantada (spec 022).
+voz-run:
+	$(CARGO) run --release -p sinte-app --bin sinte-voz
+
+voz-render:
+	$(CARGO) run --release -p sinte-app --bin sinte-voz -- render --force specs/022-sinte-voz/escucha/cielito.json voz-cielito.wav
+
+voz-smoke:
+	$(CARGO) run -p sinte-app --bin sinte-voz -- play --no-midi --lyric "can-ta y no llo-res" --screenshot voz-smoke.ppm
+
+# WAV de la prueba de escucha (SC-2204) en target/escucha.
+voz-escucha:
+	$(CARGO) build --release -p sinte-app --bin sinte-voz
+	scripts/voz-escucha.sh target/release/sinte-voz target/escucha
 
 # Estudio (spec 010).
 studio-run:

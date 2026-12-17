@@ -1,6 +1,6 @@
 //! Incrusta en cada `.exe` de Windows su icono y sus datos de versión (nombre del producto,
 //! descripción, versión), para que el Explorador, la barra de tareas y el Administrador de
-//! tareas distingan Sinte Osc, Sinte Drums y Sinte Studio. En otros sistemas no hace nada.
+//! tareas distingan Sinte Osc, Sinte Drums, Sinte Studio y Sinte Voz. En otros sistemas no hace nada.
 
 use std::env;
 use std::error::Error;
@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// (binario, nombre del producto, descripción) de cada programa del paquete.
-const PROGRAMS: [(&str, &str, &str); 3] = [
+const PROGRAMS: [(&str, &str, &str); 4] = [
     (
         "sinte-osc",
         "Sinte Osc",
@@ -20,6 +20,11 @@ const PROGRAMS: [(&str, &str, &str); 3] = [
         "sinte-studio",
         "Sinte Studio",
         "Sinte Studio - estudio para tocar y grabar",
+    ),
+    (
+        "sinte-voz",
+        "Sinte Voz",
+        "Sinte Voz - voz cantada en español",
     ),
 ];
 

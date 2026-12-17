@@ -12,8 +12,8 @@ use super::shared::{StudioShared, TrackKind};
 use super::song::{Song, SongEvent, SongReceiver};
 use super::transport::Transport;
 use crate::constants::{
-    BEATS_PER_BAR, MASTER_LIMITER_KNEE, PARAM_SMOOTHING_MS, STUDIO_MAX_TICKS, TICKS_PER_BAR,
-    TICKS_PER_BEAT,
+    BEATS_PER_BAR, MASTER_LIMITER_KNEE, PARAM_SMOOTHING_MS, SINGER_LOOKAHEAD_MS, STUDIO_MAX_TICKS,
+    TICKS_PER_BAR, TICKS_PER_BEAT,
 };
 use crate::drums::{DrumMachine, HostTransport};
 use crate::engine::{Engine, pan_gains};
@@ -23,6 +23,7 @@ use crate::instrument::Instrument;
 use crate::param_store::ParamSource;
 use crate::sampler::{SampleBuffer, SampleLink, Sampler};
 use crate::shaper::soft_knee;
+use crate::singer::{LyricSender, Singer, SungNote, lyric_link};
 use crate::smoother::Smoother;
 use std::f32::consts::SQRT_2;
 use std::sync::Arc;
@@ -85,6 +86,15 @@ struct Slot {
     sampler: Sampler,
     /// Extremo no-RT de las colas del sampler, hasta que lo recoge su `SampleLoader`.
     sample_link: Option<SampleLink>,
+    /// Voz (spec 022) y el extremo no-RT de su letra en vivo, hasta que lo recoge la GUI.
+    singer: Singer,
+    lyric_sender: Option<LyricSender>,
+    /// Próximo evento de la canción que falta agendar en la voz (research R8).
+    agenda: usize,
+    /// Tempo con el que se agendó: si cambia, la agenda se rehace.
+    agenda_bpm: f32,
+    /// Ventana de agenda de la voz en frames.
+    lookahead: u64,
     /// Próximo evento de la canción.
     cursor: usize,
     /// Notas sonando desde la canción y desde la entrada en vivo.
@@ -104,6 +114,8 @@ impl Slot {
         let drums = Arc::clone(&shared.slot(track).drums);
         let (sampler, sample_link) =
             Sampler::new(sample_rate, Arc::clone(&shared.slot(track).sampler));
+        let (lyric_sender, lyrics) = lyric_link();
+        let singer = Singer::new(sample_rate, Arc::clone(&shared.slot(track).singer), lyrics);
         Self {
             track,
             kind: None,
@@ -111,6 +123,11 @@ impl Slot {
             drums: DrumMachine::new(sample_rate, seed, drums),
             sampler,
             sample_link: Some(sample_link),
+            singer,
+            lyric_sender: Some(lyric_sender),
+            agenda: 0,
+            agenda_bpm: 0.0,
+            lookahead: u64::from(sample_rate.samples_for_ms(SINGER_LOOKAHEAD_MS)),
             cursor: 0,
             from_song: NoteSet::default(),
             live: NoteSet::default(),
@@ -127,12 +144,16 @@ impl Slot {
             Some(TrackKind::Sinte) => self.synth.handle_event(event),
             Some(TrackKind::Drums) => Instrument::handle_event(&mut self.drums, event),
             Some(TrackKind::Sampler) => self.sampler.handle_event(event),
+            Some(TrackKind::Singer) => self.singer.handle_event(event),
             None => {}
         }
     }
 
     /// Suelta las notas que sonaban desde la canción (al parar, buscar o cambiar de canción).
     fn release_song_notes(&mut self) {
+        if self.kind == Some(TrackKind::Singer) {
+            self.singer.clear_schedule();
+        }
         let mut notes = std::mem::take(&mut self.from_song);
         for note in notes.drain() {
             self.handle(NoteEvent::NoteOff { note });
@@ -162,6 +183,10 @@ impl Slot {
                 self.sampler.set_params_immediate(&slot.sampler.snapshot());
             }
             Some(TrackKind::Sampler) => self.sampler.set_params(&slot.sampler.snapshot()),
+            Some(TrackKind::Singer) if immediate => {
+                self.singer.set_params_immediate(&slot.singer.snapshot());
+            }
+            Some(TrackKind::Singer) => self.singer.set_params(&slot.singer.snapshot()),
             None => {}
         }
     }
@@ -194,10 +219,49 @@ impl Slot {
                 break;
             }
             self.cursor += 1;
-            if self.kind.is_some() {
+            // La voz ya recibió sus eventos por la agenda (`schedule_ahead`).
+            if self.kind.is_some() && self.kind != Some(TrackKind::Singer) {
                 self.handle(event.event);
                 self.from_song.track(event.event);
             }
+        }
+    }
+
+    /// Agenda en la voz los eventos de la canción que caen dentro de la ventana (research R8):
+    /// las consonantes de ataque pueden empezar antes del tiempo de su nota. RT.
+    fn schedule_ahead(&mut self, song: &Song, transport: &Transport) {
+        if self.kind != Some(TrackKind::Singer) {
+            return;
+        }
+        if transport.bpm().to_bits() != self.agenda_bpm.to_bits() {
+            // Con otro tempo los frames agendados ya no valen: se rehace desde aquí.
+            self.singer.clear_schedule();
+            self.agenda = self.cursor;
+            self.agenda_bpm = transport.bpm();
+        }
+        let events = song.track(self.track);
+        self.agenda = self.agenda.max(self.cursor);
+        while let Some(event) = events.get(self.agenda) {
+            let due = transport.frames_until(event.tick);
+            if due > self.lookahead {
+                break;
+            }
+            let due = u32::try_from(due).unwrap_or(u32::MAX);
+            match event.event {
+                NoteEvent::NoteOn { note, velocity } if velocity > 0 => self.singer.schedule(
+                    SungNote {
+                        note,
+                        velocity,
+                        syllable: song.syllable_at(self.track, self.agenda),
+                    },
+                    due,
+                ),
+                NoteEvent::NoteOn { note, .. } | NoteEvent::NoteOff { note } => {
+                    self.singer.schedule_off(note, due);
+                }
+                NoteEvent::AllNotesOff => self.singer.clear_schedule(),
+            }
+            self.agenda += 1;
         }
     }
 
@@ -226,6 +290,7 @@ impl Slot {
                 Instrument::render(&mut self.drums, buffer);
             }
             Some(TrackKind::Sampler) => self.sampler.render(buffer),
+            Some(TrackKind::Singer) => self.singer.render(buffer),
             None => buffer.fill(StereoFrame::SILENCE),
         }
     }
@@ -252,6 +317,7 @@ impl Slot {
             Some(TrackKind::Sinte) => self.synth.active_voices(),
             Some(TrackKind::Drums) => Instrument::active_voices(&self.drums),
             Some(TrackKind::Sampler) => self.sampler.active_voices(),
+            Some(TrackKind::Singer) => self.singer.active_voices(),
             None => 0,
         }
     }
@@ -329,6 +395,12 @@ impl StudioEngine {
         self.slots.get_mut(track.get())?.sample_link.take()
     }
 
+    /// Entrega el extremo no-RT de la letra en vivo de la voz de `track` (una sola vez, para la
+    /// GUI). No-RT.
+    pub fn take_lyric_sender(&mut self, track: TrackIndex) -> Option<LyricSender> {
+        self.slots.get_mut(track.get())?.lyric_sender.take()
+    }
+
     /// Fija el sample del sampler de `track` sin pasar por la cola (render offline y al crear
     /// el motor). No-RT: puede soltar el sample anterior.
     pub fn set_sample_immediate(
@@ -372,6 +444,7 @@ impl StudioEngine {
             if kind != slot.kind {
                 slot.change_kind(kind, &shared);
                 slot.cursor = self.song.first_at_or_after(slot.track, position);
+                slot.agenda = slot.cursor;
             }
             slot.apply_params(&shared, false);
             slot.set_mix(params);
@@ -424,6 +497,7 @@ impl StudioEngine {
             Some(TrackKind::Sinte) => s.synth.is_ringing(),
             Some(TrackKind::Drums) => s.drums.is_ringing(),
             Some(TrackKind::Sampler) => s.sampler.is_ringing(),
+            Some(TrackKind::Singer) => s.singer.is_ringing(),
             None => false,
         })
     }
@@ -432,6 +506,7 @@ impl StudioEngine {
         for slot in &mut self.slots {
             slot.release_song_notes();
             slot.cursor = self.song.first_at_or_after(slot.track, tick);
+            slot.agenda = slot.cursor;
         }
         self.next_click = beat_ceil(tick);
     }
@@ -520,6 +595,7 @@ impl StudioEngine {
             return;
         }
         for slot in &mut self.slots {
+            slot.schedule_ahead(&self.song, &self.transport);
             slot.fire_due(self.song.track(slot.track), &self.transport);
         }
         while self.transport.frames_until(self.next_click) == 0 {

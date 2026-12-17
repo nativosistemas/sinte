@@ -1,6 +1,6 @@
 #!/bin/sh
 # Instala Sinte para el usuario actual (sin sudo):
-#   - programas en ~/.local/bin (sinte-osc, sinte-drums, sinte-studio)
+#   - programas en ~/.local/bin (sinte-osc, sinte-drums, sinte-studio, sinte-voz)
 #   - lanzadores e iconos en el menú de aplicaciones
 #   - plugins Sinte.clap y Sinte.vst3 en ~/.clap y ~/.vst3
 #
@@ -15,7 +15,7 @@ bin_dir="${SINTE_BIN_DIR:-$HOME/.local/bin}"
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps_dir="$data_dir/applications"
 icons_dir="$data_dir/icons/hicolor"
-programs="sinte-osc sinte-drums sinte-studio"
+programs="sinte-osc sinte-drums sinte-studio sinte-voz"
 
 plugins=1
 for arg in "$@"; do

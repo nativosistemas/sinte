@@ -28,6 +28,10 @@ pub const DRUMS_KIT_KEY_PREFIX: &str = "sinte-drums/kits/";
 /// (spec 017). Los WAV no se guardan: el preset solo nombra su sample.
 pub const SAMPLER_PRESET_KEY_PREFIX: &str = "sinte-sampler/presets/";
 
+/// Prefijo de las claves de `localStorage` con los presets de usuario de Sinte Voz (spec 022),
+/// que usan las pistas VOZ del estudio en el navegador.
+pub const SINGER_PRESET_KEY_PREFIX: &str = "sinte-voz/presets/";
+
 /// Prefijo de las claves de `localStorage` con los proyectos de Sinte Studio (spec 018). Sus
 /// pistas usan los presets y kits de los otros programas, como en escritorio.
 pub const STUDIO_PROJECT_KEY_PREFIX: &str = "sinte-studio/projects/";
@@ -140,6 +144,7 @@ mod tests {
             PRESET_KEY_PREFIX,
             DRUMS_KIT_KEY_PREFIX,
             SAMPLER_PRESET_KEY_PREFIX,
+            SINGER_PRESET_KEY_PREFIX,
             STUDIO_PROJECT_KEY_PREFIX,
         ];
         for a in all {
@@ -148,6 +153,7 @@ mod tests {
             }
         }
         assert!(SAMPLER_PRESET_KEY_PREFIX.ends_with('/'));
+        assert!(SINGER_PRESET_KEY_PREFIX.ends_with('/'));
         assert!(STUDIO_PROJECT_KEY_PREFIX.ends_with('/'));
     }
 

@@ -10,14 +10,17 @@ use serde_json::{Value, json};
 use sinte_core::ParamId;
 use sinte_core::drums::DrumParamId;
 use sinte_core::sampler::SamplerParamId;
+use sinte_core::singer::SingerParamId;
 use sinte_preset::drums::drum_factory_names;
 use sinte_preset::sampler::sampler_factory_names;
+use sinte_preset::singer::singer_factory_names;
 
 /// `list_files`.
 pub const LIST_FILES: Tool = Tool {
     name: "list_files",
     description: "Lista lo que hay en la carpeta de trabajo de Sinte: presets de Sinte Osc, kits de \
-        Sinte Drums, presets de Sinte Sampler (los del usuario y los de fábrica), proyectos de Sinte \
+        Sinte Drums, presets de Sinte Sampler y de Sinte Voz (los del usuario y los de fábrica), \
+        partituras de Sinte Voz, proyectos de Sinte \
         Studio, los .wav de samples/ que se pueden usar en el sampler y los WAV ya renderizados.",
     read_only: true,
     schema: empty_schema,
@@ -43,7 +46,7 @@ fn parameters_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "program": { "type": "string", "enum": ["osc", "drums", "sampler"] }
+            "program": { "type": "string", "enum": ["osc", "drums", "sampler", "voz"] }
         },
         "required": ["program"],
         "additionalProperties": false
@@ -63,6 +66,7 @@ fn list_files(workspace: &Workspace, args: &Args) -> ToolResult<Value> {
         "osc": { "user": user(FileKind::Osc), "factory": sinte_preset::factory_names().collect::<Vec<_>>() },
         "drums": { "user": user(FileKind::Drums), "factory": drum_factory_names().collect::<Vec<_>>() },
         "sampler": { "user": user(FileKind::Sampler), "factory": sampler_factory_names().collect::<Vec<_>>() },
+        "voz": { "user": user(FileKind::Voz), "factory": singer_factory_names().collect::<Vec<_>>(), "scores": user(FileKind::Score) },
         "studio": { "user": user(FileKind::Studio) },
         "samples": samples,
         "wav": user(FileKind::Wav),
@@ -80,6 +84,9 @@ fn list_parameters(_workspace: &Workspace, args: &Args) -> ToolResult<Value> {
             "tracks": TRACK_KEYS,
         })),
         "sampler" => Ok(json!({ "program": program, "params": table(|_: SamplerParamId| true) })),
-        _ => Err(ToolError::new("«program» debe ser osc, drums o sampler")),
+        "voz" => Ok(json!({ "program": program, "params": table(|_: SingerParamId| true) })),
+        _ => Err(ToolError::new(
+            "«program» debe ser osc, drums, sampler o voz",
+        )),
     }
 }

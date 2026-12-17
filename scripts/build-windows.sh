@@ -76,7 +76,7 @@ build_dir="target/$target/release"
 # del sistema activas (ASLR de alta entropía y DEP). La DLL del plugin es la que va dentro de
 # Sinte.clap y Sinte.vst3.
 status=0
-for binary in "$build_dir"/sinte-osc.exe "$build_dir"/sinte-drums.exe "$build_dir"/sinte-studio.exe \
+for binary in "$build_dir"/sinte-osc.exe "$build_dir"/sinte-drums.exe "$build_dir"/sinte-studio.exe "$build_dir"/sinte-voz.exe \
   "$build_dir"/sinte_plugin.dll; do
   headers="$(llvm-readobj --file-headers --coff-imports "$binary")"
   if grep -Eiq 'Name: (libc\+\+|libunwind|libwinpthread)' <<< "$headers"; then

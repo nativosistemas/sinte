@@ -11,12 +11,14 @@ use crate::widgets::button::{Button, Glyph};
 use egui::{
     ComboBox, FontId, Id, Key, LayerId, Order, RichText, Stroke, StrokeKind, TextEdit, Ui, vec2,
 };
-use sinte_core::ParamStore;
 use sinte_core::drums::DrumShared;
 use sinte_core::sampler::SamplerParamId;
+use sinte_core::singer::SingerParamId;
+use sinte_core::{ParamStore, ParamStoreOf};
 use sinte_preset::drums::{DrumKit, DrumKitFormat, drum_factory, drum_factory_names};
 use sinte_preset::library::MAX_NAME_CHARS;
 use sinte_preset::sampler::{SamplerFormat, SamplerPreset, sampler_factory, sampler_factory_names};
+use sinte_preset::singer::{SingerFormat, SingerPreset, singer_factory, singer_factory_names};
 use sinte_preset::{
     Preset, PresetError, PresetFormat, PresetLibrary, PresetLibraryOf, SinteFormat, factory,
     factory_names, validate_name,
@@ -149,6 +151,30 @@ impl PresetKind for SamplerFormat {
     fn matches(preset: &SamplerPreset, target: &SamplerSound) -> bool {
         preset.sample == target.loader.source()
             && preset.matches(&SamplerParamId::ALL.map(|id| target.shared.params.get(id)))
+    }
+}
+
+impl PresetKind for SingerFormat {
+    type Target = ParamStoreOf<SingerParamId>;
+
+    fn factory_names() -> Vec<&'static str> {
+        singer_factory_names().collect()
+    }
+
+    fn factory(name: &str) -> Option<SingerPreset> {
+        singer_factory(name)
+    }
+
+    fn capture(name: &str, target: &ParamStoreOf<SingerParamId>) -> SingerPreset {
+        SingerPreset::from_store(name, target)
+    }
+
+    fn apply(preset: &SingerPreset, target: &ParamStoreOf<SingerParamId>) {
+        preset.apply(target);
+    }
+
+    fn matches(preset: &SingerPreset, target: &ParamStoreOf<SingerParamId>) -> bool {
+        preset.matches(&SingerParamId::ALL.map(|id| target.get(id)))
     }
 }
 

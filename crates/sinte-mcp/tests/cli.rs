@@ -41,7 +41,7 @@ fn full_session_over_stdio() {
         .collect();
     assert_eq!(replies.len(), 3, "la notificación no lleva respuesta");
     assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 10);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 13);
     assert_eq!(replies[2]["result"]["isError"], false);
     assert!(dir.path().join("Desde CLI.json").is_file());
     let logs = String::from_utf8(output.stderr).unwrap();

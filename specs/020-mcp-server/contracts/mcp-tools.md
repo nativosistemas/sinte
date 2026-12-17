@@ -33,13 +33,14 @@ Las subcarpetas se crean si faltan. El resultado de una escritura es
 ### `list_files`
 
 Argumentos: ninguno. Resultado: `{ "dir", "osc": {"user": […], "factory": […]}, "drums": {…},
-"sampler": {…}, "studio": {"user": […]}, "samples": […], "wav": […] }`. `samples` son los `.wav` de
+"sampler": {…}, "voz": {"user": […], "factory": […], "scores": […]}, "studio": {"user": […]},
+"samples": […], "wav": […] }`. `samples` son los `.wav` de
 `<carpeta>/samples/` (rutas relativas a la carpeta); `wav` son los renders de `<carpeta>/wav/`. Cada lista
 tiene como mucho 1000 entradas.
 
 ### `list_parameters`
 
-Argumentos: `program`: `"osc" | "drums" | "sampler"`. Resultado: `{ "program", "params": [ { "key",
+Argumentos: `program`: `"osc" | "drums" | "sampler" | "voz"`. Resultado: `{ "program", "params": [ { "key",
 "name", "min", "max", "default", "kind" ("continuous" | "stepped" | "toggle" | "choice"), "unit",
 "options"? } ] }`. Para `drums` también `tracks`: las claves de las filas de un patrón.
 
@@ -76,6 +77,27 @@ del sampler) antes de guardar. El preset guarda la ruta absoluta del archivo, co
 
 `{ preset: SoundRef, notes: [Note] (1–4096), tempo?, …Render }`. Como `osc_render`.
 
+### `voz_save_preset` (spec 022)
+
+`{ name: Name, base?: SoundRef, params?: Params, overwrite? }`. Como `osc_save_preset`, para Sinte Voz:
+escribe un `sinte-voz-preset` en `<carpeta>/voz/<name>.json`. `base` por defecto: `Init`. Las opciones
+se dan por clave (`vowel`: `a e i o u`; `dialect`: `neutro rioplatense`).
+
+### `voz_save_score` (spec 022)
+
+`{ name: Name, lyric: string (1–4096 caracteres), notes: [Note] (1–2048), tempo?, sound?: SoundRef,
+dialect?: "neutro" | "rioplatense", overwrite? }`. Valida la letra y escribe una partitura
+`sinte-voz-score` en `<carpeta>/voz/scores/<name>.json`. Resultado: `{ path, warnings, syllables:
+[{ note_index, text, phonemes }] }`: cómo se repartió la letra sobre las notas, sin renderizar. Una
+letra inválida es un error con el mensaje de la letra (por ejemplo «El «_» de la posición 4 tiene que
+estar entre dos vocales.») y no escribe nada.
+
+### `voz_render` (spec 022)
+
+`{ score: Name }` (una partitura de `voz/scores/`) **o** `{ lyric, notes, tempo?, sound?, dialect? }`
+(en línea), no ambos, más `…Render`. Canta la partitura con el motor del estudio (una pista VOZ) y
+escribe el WAV en `<carpeta>/wav/`. Como `osc_render`.
+
 ### `studio_save_project`
 
 ```json
@@ -88,12 +110,14 @@ del sampler) antes de guardar. El preset guarda la ruta absoluta del archivo, co
   "overwrite": false }
 ```
 
-- `tracks`: 1–8; `kind` `"osc" | "drums" | "sampler"`; `sound` es un `SoundRef` de ese programa;
+- `tracks`: 1–8; `kind` `"osc" | "drums" | "sampler" | "voz"`; `sound` es un `SoundRef` de ese programa;
   `volume` 0–2 (defecto el del estudio), `pan` −1–1, `mute`, `solo`; `seq` (solo `drums`, defecto
   `true`): el secuenciador del kit sigue al transporte del estudio y toca toda la canción.
 - `clips`: 0–256; `track` 1-based; `start_bar` ≥ 1; `bars` ≥ 1; `notes` relativas al inicio del clip
   (deben caber en el clip). En una pista `drums` las notas disparan los golpes por el mapa General MIDI
   (36 bombo, 38 caja, 39 palmada, 42 charles cerrado, 46 abierto, 45 tom grave, 50 tom agudo, 37 aro).
+- En una pista `voz`, un clip puede llevar `"lyric"`: la letra que canta sobre sus notas (spec 022).
+  Una letra en un clip de otra pista es un error.
 - Los límites son los del formato de proyecto (512 compases, 65 536 notas).
 
 ### `studio_export`

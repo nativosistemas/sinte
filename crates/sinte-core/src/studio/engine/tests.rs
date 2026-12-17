@@ -558,3 +558,109 @@ fn sampler_parameters_follow_the_slot_store() {
     r.shared.request_play(true);
     assert!(!loud(&r.render(4_800)), "VOLUME del sampler a 0");
 }
+
+// --- Pistas VOZ (spec 022, T048) ---
+
+fn voice_clip(track: usize, notes: &[(u64, u64, u8)], lyric: &str) -> Clip {
+    let notes = notes
+        .iter()
+        .map(|&(offset, length, value)| ClipNote {
+            offset,
+            length,
+            note: n(value),
+            velocity: 100,
+        })
+        .collect();
+    Clip::new(t(track), 0, TICKS_PER_BAR, notes)
+        .unwrap()
+        .with_lyric(Some(crate::singer::Lyric::parse(lyric).unwrap()))
+}
+
+#[test]
+fn the_voice_consonant_starts_before_the_note() {
+    // «sa» en la negra 2 (frame 24 000 a 120 BPM): la /s/ suena antes.
+    let mut r = rig(&[(0, TrackKind::Singer)]);
+    r.song(vec![voice_clip(0, &[(960, 960, 60)], "sa")]);
+    r.shared.request_play(true);
+    let out = r.render(2 * BEAT);
+    let start = first_sound(&out).unwrap();
+    assert!(start < BEAT && start > BEAT - 12_000, "empieza en {start}");
+    assert!(loud(&out[BEAT..BEAT + 4_800]));
+}
+
+#[test]
+fn stopping_and_locating_leave_no_voice_hanging() {
+    let mut r = rig(&[(0, TrackKind::Singer)]);
+    r.song(vec![voice_clip(
+        0,
+        &[(0, 3_000, 60), (3_000, 840, 64)],
+        "la le",
+    )]);
+    r.shared.request_play(true);
+    r.render(BEAT);
+    assert_eq!(r.engine.slots[0].singer.active_voices(), 1);
+    r.shared.request_play(false);
+    r.render(BEAT);
+    assert!(
+        !r.engine.slots[0].singer.is_ringing(),
+        "parar suelta la voz"
+    );
+    r.shared.request_play(true);
+    r.render(BEAT / 2);
+    r.shared.request_locate(3_500);
+    r.render(BEAT);
+    r.shared.request_play(false);
+    r.render(2 * BEAT);
+    assert!(
+        !r.engine.slots[0].singer.is_ringing(),
+        "ir a otra posición no deja notas"
+    );
+}
+
+#[test]
+fn a_tempo_change_rebuilds_the_agenda() {
+    let mut r = rig(&[(0, TrackKind::Singer)]);
+    r.song(vec![voice_clip(
+        0,
+        &[(0, 1_000, 60), (1_920, 1_000, 62)],
+        "la le",
+    )]);
+    r.shared.request_play(true);
+    r.render(BEAT / 2);
+    r.shared.params.set(StudioParamId::TEMPO, 90.0).unwrap();
+    let out = r.render(4 * BEAT);
+    assert!(loud(&out[2 * BEAT..3 * BEAT]), "la segunda nota suena");
+    r.shared.request_play(false);
+    r.render(2 * BEAT);
+    assert!(!r.engine.slots[0].singer.is_ringing());
+}
+
+#[test]
+fn voice_tracks_do_not_depend_on_the_block_size() {
+    let make = || {
+        let mut r = rig(&[(0, TrackKind::Singer), (1, TrackKind::Sinte)]);
+        r.song(vec![
+            voice_clip(
+                0,
+                &[(0, 400, 60), (480, 480, 64), (960, 1_200, 62)],
+                "can-ta y",
+            ),
+            note_clip(1, 0, 1_920, 48),
+        ]);
+        r.shared.request_play(true);
+        r
+    };
+    let reference = {
+        let mut r = make();
+        r.render(2 * BEAT)
+    };
+    for block in [1, 64, 333, 4_096] {
+        let mut r = make();
+        let mut out = vec![StereoFrame::SILENCE; 2 * BEAT];
+        for chunk in out.chunks_mut(block) {
+            r.engine.set_params(&r.shared.snapshot());
+            r.engine.render(chunk);
+        }
+        assert_eq!(out, reference, "bloques de {block}");
+    }
+}

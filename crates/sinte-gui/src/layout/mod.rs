@@ -6,6 +6,7 @@
 
 pub mod drums;
 pub mod sampler;
+pub mod singer;
 pub mod studio;
 
 use egui::{Pos2, Rect, Vec2, vec2};

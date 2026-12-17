@@ -11,27 +11,30 @@ use crate::render::{MAX_SONG_RENDER_SECONDS, RENDER_KEYS, RenderOptions, render_
 use crate::workspace::{FileKind, Workspace};
 use serde_json::{Value, json};
 use sinte_core::constants::{STUDIO_MAX_BARS, STUDIO_MAX_CLIPS, STUDIO_MAX_TRACKS, TICKS_PER_BAR};
+use sinte_core::singer::{Lyric, analyze};
 use sinte_core::studio::{Clip, StudioParamId, TrackIndex, TrackKind};
 use sinte_preset::studio::render::song_frames;
 use sinte_preset::studio::{Project, Sound, TrackState};
 use sinte_preset::validate_name;
 
 /// Clave de `kind` de cada tipo de pista en la herramienta.
-const KIND_KEYS: [(&str, TrackKind); 3] = [
+const KIND_KEYS: [(&str, TrackKind); 4] = [
     ("osc", TrackKind::Sinte),
     ("drums", TrackKind::Drums),
     ("sampler", TrackKind::Sampler),
+    ("voz", TrackKind::Singer),
 ];
 
 /// `studio_save_project`.
 pub const SAVE_PROJECT: Tool = Tool {
     name: "studio_save_project",
-    description: "Guarda un proyecto de Sinte Studio (estudio de hasta 8 pistas de Osc, Drums o \
-        Sampler con clips en una línea de tiempo) en <carpeta>/projects/<name>.json, en el formato \
-        que abre Sinte Studio. Cada pista usa un sonido (preset o kit, de la carpeta o de fábrica). \
-        Los clips se ubican por compás (1 = el primero) y sus notas van en negras desde el inicio \
-        del clip. Una pista de drums con `seq` = true toca su patrón durante toda la canción; sus \
-        notas disparan golpes por el mapa General MIDI (36 bombo, 38 caja, 42 charles…).",
+    description: "Guarda un proyecto de Sinte Studio (estudio de hasta 8 pistas de Osc, Drums, \
+        Sampler o Voz con clips en una línea de tiempo) en <carpeta>/projects/<name>.json, en el \
+        formato que abre Sinte Studio. Cada pista usa un sonido (preset o kit, de la carpeta o de \
+        fábrica). Los clips se ubican por compás (1 = el primero) y sus notas van en negras desde \
+        el inicio del clip. Una pista de drums con `seq` = true toca su patrón durante toda la \
+        canción; sus notas disparan golpes por el mapa General MIDI (36 bombo, 38 caja, 42 \
+        charles…). Los clips de una pista voz llevan `lyric`: una sílaba por nota, en orden.",
     read_only: false,
     schema: save_schema,
     run: save_project,
@@ -82,7 +85,8 @@ fn save_schema() -> Value {
                         "track": { "type": "integer", "minimum": 1, "maximum": STUDIO_MAX_TRACKS },
                         "start_bar": { "type": "integer", "minimum": 1, "maximum": STUDIO_MAX_BARS },
                         "bars": { "type": "integer", "minimum": 1, "maximum": STUDIO_MAX_BARS },
-                        "notes": notes_schema("Notas del clip, desde su inicio")
+                        "notes": notes_schema("Notas del clip, desde su inicio"),
+                        "lyric": { "type": "string", "description": "Solo pistas voz: letra del clip (una sílaba por nota)" }
                     },
                     "required": ["track", "start_bar", "bars"],
                     "additionalProperties": false
@@ -127,7 +131,9 @@ fn parse_track(workspace: &Workspace, value: &Value, slot: TrackIndex) -> ToolRe
         .find(|(k, _)| *k == kind_key)
         .map(|(_, kind)| *kind)
         .ok_or_else(|| {
-            ToolError::new(format!("pista {n}: «kind» debe ser osc, drums o sampler"))
+            ToolError::new(format!(
+                "pista {n}: «kind» debe ser osc, drums, sampler o voz"
+            ))
         })?;
     let sound_name = opt_text(track, "sound")?.unwrap_or("Init");
     let with_track = |e: ToolError| ToolError::new(format!("pista {n}: {e}"));
@@ -139,6 +145,9 @@ fn parse_track(workspace: &Workspace, value: &Value, slot: TrackIndex) -> ToolRe
         },
         TrackKind::Sampler => {
             Sound::Sampler(workspace.sampler_preset(sound_name).map_err(with_track)?)
+        }
+        TrackKind::Singer => {
+            Sound::Singer(workspace.singer_preset(sound_name).map_err(with_track)?)
         }
     };
     if kind != TrackKind::Drums && track.contains_key("seq") {
@@ -160,10 +169,11 @@ fn parse_track(workspace: &Workspace, value: &Value, slot: TrackIndex) -> ToolRe
 }
 
 /// Lee un clip.
-fn parse_clip(value: &Value, index: usize, tracks: usize) -> ToolResult<Clip> {
+fn parse_clip(value: &Value, index: usize, kinds: &[TrackKind]) -> ToolResult<Clip> {
+    let tracks = kinds.len();
     let n = index + 1;
     let clip = as_object(value, "cada clip")?;
-    only(clip, &["track", "start_bar", "bars", "notes"])?;
+    only(clip, &["track", "start_bar", "bars", "notes", "lyric"])?;
     let get = |key: &str| clip.get(key).unwrap_or(&Value::Null);
     let max_track = u64::try_from(tracks).unwrap_or(u64::MAX);
     let track = integer(get("track"), "track", 1, max_track)
@@ -181,12 +191,26 @@ fn parse_clip(value: &Value, index: usize, tracks: usize) -> ToolResult<Clip> {
         .map_err(|e| ToolError::new(format!("clip {n}: {e}")))?;
     let slot = TrackIndex::new(usize::try_from(track - 1).unwrap_or(usize::MAX))
         .ok_or_else(|| ToolError::new(format!("clip {n}: pista inválida")))?;
+    let lyric = match opt_text(clip, "lyric")? {
+        None => None,
+        Some(_) if kinds.get(slot.get()) != Some(&TrackKind::Singer) => {
+            return Err(ToolError::new(format!(
+                "clip {n}: «lyric» solo vale en pistas voz"
+            )));
+        }
+        Some(text) => {
+            let lyric = Lyric::parse(text).map_err(|e| ToolError::new(format!("clip {n}: {e}")))?;
+            analyze(&lyric).map_err(|e| ToolError::new(format!("clip {n}: {e}")))?;
+            Some(lyric)
+        }
+    };
     Clip::new(
         slot,
         (start_bar - 1) * TICKS_PER_BAR,
         bars * TICKS_PER_BAR,
         notes,
     )
+    .map(|c| c.with_lyric(lyric))
     .map_err(|e| ToolError::new(format!("clip {n}: {e}")))
 }
 
@@ -217,13 +241,13 @@ fn save_project(workspace: &Workspace, args: &Args) -> ToolResult<Value> {
         let slot = TrackIndex::new(i).ok_or_else(|| ToolError::new("demasiadas pistas"))?;
         project.tracks.push(parse_track(workspace, value, slot)?);
     }
-    let tracks = project.tracks.len();
+    let kinds: Vec<TrackKind> = project.tracks.iter().map(|t| t.sound.kind()).collect();
     for (i, value) in opt_array(args, "clips", STUDIO_MAX_CLIPS)?
         .unwrap_or_default()
         .iter()
         .enumerate()
     {
-        let clip = parse_clip(value, i, tracks)?;
+        let clip = parse_clip(value, i, &kinds)?;
         project
             .arrangement
             .add(clip)

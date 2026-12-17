@@ -22,6 +22,6 @@ pub use history::History;
 pub use params::{StudioParamId, StudioParams, StudioSpec};
 pub use recorder::{RecorderConsumer, RecorderMessage, RecorderProducer, recorder_channel};
 pub use shared::{StudioShared, TrackKind, TrackSlotShared};
-pub use song::{Song, SongEvent, SongReceiver, SongSender, compile, song_channel};
+pub use song::{Song, SongEvent, SongReceiver, SongSender, clip_syllables, compile, song_channel};
 pub use take::Take;
 pub use time::Position;

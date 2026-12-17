@@ -190,3 +190,33 @@ fn sampler_meets_the_instrument_contract() {
         &events,
     );
 }
+
+#[test]
+fn singer_meets_the_instrument_contract() {
+    use sinte_core::singer::{
+        Lyric, LyricSheet, Singer, SingerParamId, SingerShared, analyze, lyric_link,
+    };
+    let shared = Arc::new(SingerShared::new(Arc::new(EngineMetrics::new())));
+    shared.params.set(SingerParamId::DelayMix, 0.3).unwrap();
+    shared.params.set(SingerParamId::Breath, 0.3).unwrap();
+    let params = shared.snapshot();
+    let sheet = analyze(&Lyric::parse("can-ta").unwrap()).unwrap().syllables;
+    let events = [
+        NoteEvent::note_on(Note::new(60).unwrap(), 110),
+        NoteEvent::NoteOff {
+            note: Note::new(60).unwrap(),
+        },
+        NoteEvent::note_on(Note::new(67).unwrap(), 70),
+    ];
+    check_contract(
+        || {
+            let (mut tx, link) = lyric_link();
+            tx.send(Box::new(LyricSheet::new(sheet.clone()))).unwrap();
+            let mut s: Singer = Singer::new(sample_rate(), Arc::clone(&shared), link);
+            s.set_params_immediate(&params);
+            s
+        },
+        &params,
+        &events,
+    );
+}

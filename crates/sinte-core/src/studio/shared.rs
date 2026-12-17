@@ -8,6 +8,7 @@ use crate::drums::DrumShared;
 use crate::metrics::EngineMetrics;
 use crate::param_store::{ParamSource, ParamStore, ParamStoreOf};
 use crate::sampler::SamplerShared;
+use crate::singer::SingerShared;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 
@@ -24,17 +25,20 @@ pub enum TrackKind {
     Drums,
     /// Motor de Sinte Sampler (spec 014).
     Sampler,
+    /// Motor de Sinte Voz (spec 022).
+    Singer,
 }
 
 impl TrackKind {
-    /// Los tres tipos.
-    pub const ALL: [Self; 3] = [Self::Sinte, Self::Drums, Self::Sampler];
+    /// Los cuatro tipos.
+    pub const ALL: [Self; 4] = [Self::Sinte, Self::Drums, Self::Sampler, Self::Singer];
 
     const fn code(self) -> u8 {
         match self {
             Self::Sinte => 1,
             Self::Drums => 2,
             Self::Sampler => 3,
+            Self::Singer => 4,
         }
     }
 
@@ -43,6 +47,7 @@ impl TrackKind {
             1 => Some(Self::Sinte),
             2 => Some(Self::Drums),
             3 => Some(Self::Sampler),
+            4 => Some(Self::Singer),
             _ => None,
         }
     }
@@ -53,6 +58,7 @@ impl TrackKind {
             Self::Sinte => "SINTE",
             Self::Drums => "DRUMS",
             Self::Sampler => "SAMPLER",
+            Self::Singer => "VOZ",
         }
     }
 
@@ -62,6 +68,7 @@ impl TrackKind {
             Self::Sinte => "sinte",
             Self::Drums => "drums",
             Self::Sampler => "sampler",
+            Self::Singer => "voz",
         }
     }
 
@@ -81,6 +88,8 @@ pub struct TrackSlotShared {
     pub drums: Arc<DrumShared>,
     /// Parámetros y sample que suena del sampler de esta ranura.
     pub sampler: Arc<SamplerShared>,
+    /// Parámetros y sílaba actual de la voz de esta ranura (spec 022).
+    pub singer: Arc<SingerShared>,
     /// Métricas de la ranura (voces y pico), para el panel incrustado.
     pub metrics: Arc<EngineMetrics>,
     peak_l: AtomicU32,
@@ -95,6 +104,7 @@ impl TrackSlotShared {
             synth: Arc::new(ParamStore::new()),
             drums: Arc::new(DrumShared::new(Arc::clone(&metrics))),
             sampler: Arc::new(SamplerShared::new(Arc::clone(&metrics))),
+            singer: Arc::new(SingerShared::new(Arc::clone(&metrics))),
             metrics,
             peak_l: AtomicU32::new(0),
             peak_r: AtomicU32::new(0),

@@ -1,13 +1,15 @@
 SINTE @VERSION@ para macOS (Apple Silicon: M1 o posterior)
 ========================================================
 
-Este paquete trae tres programas y un plugin, cada uno en su carpeta:
+Este paquete trae cuatro programas y un plugin, cada uno en su carpeta:
 
   Sinte Osc/sinte-osc         Sintetizador de un oscilador: filtro, LFO, efectos
                               y presets. Se toca con el teclado del ordenador o MIDI.
   Sinte Drums/sinte-drums     Caja de ritmos de síntesis con secuenciador de 16 pasos.
-  Sinte Studio/sinte-studio   Estudio: toca en vivo pistas de Sinte y Sinte Drums,
+  Sinte Studio/sinte-studio   Estudio: toca en vivo pistas de Sinte, Drums y Voz,
                               grábalas y exporta la canción a WAV.
+  Sinte Voz/sinte-voz         Voz cantada: escribe una letra en español y cántala
+                              con el teclado, MIDI o una partitura; renderiza a WAV.
   Plugins/                    Sinte.clap y Sinte.vst3, para usar «Sinte» y
                               «Sinte Drums» dentro de un DAW (Logic no: usa AU).
 

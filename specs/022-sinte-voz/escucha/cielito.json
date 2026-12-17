@@ -1,0 +1,17 @@
+{
+  "format": "sinte-voz-score", "version": 1, "name": "Cielito lindo", "tempo": 96,
+  "sound": { "preset": "Tenor" },
+  "lyric": "Ay, ay, ay, ay, can-ta y no llo-res",
+  "notes": [
+    { "note": 64, "start": 0.5, "length": 0.5 },
+    { "note": 65, "start": 1, "length": 0.5 },
+    { "note": 67, "start": 1.5, "length": 1.5 },
+    { "note": 60, "start": 3, "length": 0.5 },
+    { "note": 67, "start": 3.5, "length": 0.5 },
+    { "note": 65, "start": 4, "length": 0.5 },
+    { "note": 64, "start": 4.5, "length": 0.5 },
+    { "note": 62, "start": 5, "length": 0.5 },
+    { "note": 64, "start": 5.5, "length": 0.5 },
+    { "note": 60, "start": 6, "length": 2 }
+  ]
+}

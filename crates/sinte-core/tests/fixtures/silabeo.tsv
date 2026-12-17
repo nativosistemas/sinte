@@ -1,0 +1,232 @@
+# Tabla de silabeo y G2P (SC-2203). Palabras sueltas: cada una empieza frase.
+# palabra	sílabas	fonemas NEUTRO	fonemas RIOPLATENSE (ʝ → ʒ, FR-2204)
+casa	ca·sa	k a · s a	k a · s a
+perro	pe·rro	p e · r o	p e · r o
+canción	can·ción	k a n · s j o n	k a n · s j o n
+país	pa·ís	p a · i s	p a · i s
+paisaje	pai·sa·je	p a j · s a · x e	p a j · s a · x e
+cielo	cie·lo	s j e · l o	s j e · l o
+guerra	gue·rra	g e · r a	g e · r a
+pingüino	pin·güi·no	p i ŋ · g w i · n o	p i ŋ · g w i · n o
+instrumento	ins·tru·men·to	i n s · t ɾ u · m e n · t o	i n s · t ɾ u · m e n · t o
+construir	cons·truir	k o n s · t ɾ w i ɾ	k o n s · t ɾ w i ɾ
+leer	le·er	l e · e ɾ	l e · e ɾ
+ahí	a·hí	a · i	a · i
+buey	buey	b w e j	b w e j
+atlas	at·las	a t · l a s	a t · l a s
+lluvia	llu·via	ʝ u · β j a	ʒ u · β j a
+yo	yo	ʝ o	ʒ o
+rey	rey	r e j	r e j
+ahora	a·ho·ra	a · o · ɾ a	a · o · ɾ a
+mucho	mu·cho	m u · tʃ o	m u · tʃ o
+taxi	ta·xi	t a · k s i	t a · k s i
+méxico	mé·xi·co	m e · x i · k o	m e · x i · k o
+cantar	can·tar	k a n · t a ɾ	k a n · t a ɾ
+honra	hon·ra	o n · r a	o n · r a
+queso	que·so	k e · s o	k e · s o
+quiero	quie·ro	k j e · ɾ o	k j e · ɾ o
+guitarra	gui·ta·rra	g i · t a · r a	g i · t a · r a
+agua	a·gua	a · ɣ w a	a · ɣ w a
+guante	guan·te	g w a n · t e	g w a n · t e
+cigüeña	ci·güe·ña	s i · ɣ w e · ɲ a	s i · ɣ w e · ɲ a
+vergüenza	ver·güen·za	b e ɾ · ɣ w e n · s a	b e ɾ · ɣ w e n · s a
+hombre	hom·bre	o m · b ɾ e	o m · b ɾ e
+ciudad	ciu·dad	s j u · ð a ð	s j u · ð a ð
+cuidado	cui·da·do	k w i · ð a · ð o	k w i · ð a · ð o
+aéreo	a·é·re·o	a · e · ɾ e · o	a · e · ɾ e · o
+poeta	po·e·ta	p o · e · t a	p o · e · t a
+maíz	ma·íz	m a · i s	m a · i s
+río	rí·o	r i · o	r i · o
+frío	frí·o	f ɾ i · o	f ɾ i · o
+baúl	ba·úl	b a · u l	b a · u l
+reúne	re·ú·ne	r e · u · n e	r e · u · n e
+prohibir	prohi·bir	p ɾ o j · β i ɾ	p ɾ o j · β i ɾ
+búho	bú·ho	b u · o	b u · o
+alcohol	al·co·hol	a l · k o · o l	a l · k o · o l
+deshacer	des·ha·cer	d e s · a · s e ɾ	d e s · a · s e ɾ
+enhorabuena	en·ho·ra·bue·na	e n · o · ɾ a · β w e · n a	e n · o · ɾ a · β w e · n a
+muy	muy	m w i	m w i
+hoy	hoy	o j	o j
+ley	ley	l e j	l e j
+estoy	es·toy	e s · t o j	e s · t o j
+ayer	a·yer	a · ʝ e ɾ	a · ʒ e ɾ
+rayo	ra·yo	r a · ʝ o	r a · ʒ o
+calle	ca·lle	k a · ʝ e	k a · ʒ e
+llorar	llo·rar	ʝ o · ɾ a ɾ	ʒ o · ɾ a ɾ
+niño	ni·ño	n i · ɲ o	n i · ɲ o
+año	a·ño	a · ɲ o	a · ɲ o
+españa	es·pa·ña	e s · p a · ɲ a	e s · p a · ɲ a
+tengo	ten·go	t e ŋ · g o	t e ŋ · g o
+nunca	nun·ca	n u ŋ · k a	n u ŋ · k a
+ángel	án·gel	a ŋ · x e l	a ŋ · x e l
+gente	gen·te	x e n · t e	x e n · t e
+jardín	jar·dín	x a ɾ · ð i n	x a ɾ · ð i n
+hijo	hi·jo	i · x o	i · x o
+girasol	gi·ra·sol	x i · ɾ a · s o l	x i · ɾ a · s o l
+zapato	za·pa·to	s a · p a · t o	s a · p a · t o
+cereza	ce·re·za	s e · ɾ e · s a	s e · ɾ e · s a
+cocina	co·ci·na	k o · s i · n a	k o · s i · n a
+kilo	ki·lo	k i · l o	k i · l o
+kiwi	ki·wi	k i · w i	k i · w i
+web	web	w e β	w e β
+examen	e·xa·men	e · k s a · m e n	e · k s a · m e n
+texto	tex·to	t e k s · t o	t e k s · t o
+oaxaca	o·a·xa·ca	o · a · x a · k a	o · a · x a · k a
+texas	te·xas	t e · x a s	t e · x a s
+xilófono	xi·ló·fo·no	k s i · l o · f o · n o	k s i · l o · f o · n o
+boca	bo·ca	b o · k a	b o · k a
+vaso	va·so	b a · s o	b a · s o
+abuelo	a·bue·lo	a · β w e · l o	a · β w e · l o
+nube	nu·be	n u · β e	n u · β e
+cambio	cam·bio	k a m · b j o	k a m · b j o
+envidia	en·vi·dia	e n · b i · ð j a	e n · b i · ð j a
+dedo	de·do	d e · ð o	d e · ð o
+cuando	cuan·do	k w a n · d o	k w a n · d o
+caldo	cal·do	k a l · d o	k a l · d o
+verde	ver·de	b e ɾ · ð e	b e ɾ · ð e
+madre	ma·dre	m a · ð ɾ e	m a · ð ɾ e
+padre	pa·dre	p a · ð ɾ e	p a · ð ɾ e
+gato	ga·to	g a · t o	g a · t o
+lago	la·go	l a · ɣ o	l a · ɣ o
+tigre	ti·gre	t i · ɣ ɾ e	t i · ɣ ɾ e
+globo	glo·bo	g l o · β o	g l o · β o
+inglés	in·glés	i ŋ · g l e s	i ŋ · g l e s
+algo	al·go	a l · ɣ o	a l · ɣ o
+rosa	ro·sa	r o · s a	r o · s a
+pero	pe·ro	p e · ɾ o	p e · ɾ o
+carro	ca·rro	k a · r o	k a · r o
+alrededor	al·re·de·dor	a l · r e · ð e · ð o ɾ	a l · r e · ð e · ð o ɾ
+israel	is·ra·el	i s · r a · e l	i s · r a · e l
+enredo	en·re·do	e n · r e · ð o	e n · r e · ð o
+tres	tres	t ɾ e s	t ɾ e s
+otro	o·tro	o · t ɾ o	o · t ɾ o
+doble	do·ble	d o · β l e	d o · β l e
+flor	flor	f l o ɾ	f l o ɾ
+clase	cla·se	k l a · s e	k l a · s e
+creer	cre·er	k ɾ e · e ɾ	k ɾ e · e ɾ
+grande	gran·de	g ɾ a n · d e	g ɾ a n · d e
+primo	pri·mo	p ɾ i · m o	p ɾ i · m o
+brazo	bra·zo	b ɾ a · s o	b ɾ a · s o
+fruta	fru·ta	f ɾ u · t a	f ɾ u · t a
+planta	plan·ta	p l a n · t a	p l a n · t a
+iglesia	i·gle·sia	i · ɣ l e · s j a	i · ɣ l e · s j a
+obscuro	obs·cu·ro	o β s · k u · ɾ o	o β s · k u · ɾ o
+abstracto	abs·trac·to	a β s · t ɾ a k · t o	a β s · t ɾ a k · t o
+constante	cons·tan·te	k o n s · t a n · t e	k o n s · t a n · t e
+transporte	trans·por·te	t ɾ a n s · p o ɾ · t e	t ɾ a n s · p o ɾ · t e
+perspectiva	pers·pec·ti·va	p e ɾ s · p e k · t i · β a	p e ɾ s · p e k · t i · β a
+extranjero	ex·tran·je·ro	e k s · t ɾ a ŋ · x e · ɾ o	e k s · t ɾ a ŋ · x e · ɾ o
+inspirar	ins·pi·rar	i n s · p i · ɾ a ɾ	i n s · p i · ɾ a ɾ
+corazón	co·ra·zón	k o · ɾ a · s o n	k o · ɾ a · s o n
+mañana	ma·ña·na	m a · ɲ a · n a	m a · ɲ a · n a
+noche	no·che	n o · tʃ e	n o · tʃ e
+chico	chi·co	tʃ i · k o	tʃ i · k o
+leche	le·che	l e · tʃ e	l e · tʃ e
+mar	mar	m a ɾ	m a ɾ
+sol	sol	s o l	s o l
+luna	lu·na	l u · n a	l u · n a
+estrella	es·tre·lla	e s · t ɾ e · ʝ a	e s · t ɾ e · ʒ a
+cielito	cie·li·to	s j e · l i · t o	s j e · l i · t o
+lindo	lin·do	l i n · d o	l i n · d o
+sierra	sie·rra	s j e · r a	s j e · r a
+morena	mo·re·na	m o · ɾ e · n a	m o · ɾ e · n a
+vienen	vie·nen	b j e · n e n	b j e · n e n
+bajando	ba·jan·do	b a · x a n · d o	b a · x a n · d o
+canta	can·ta	k a n · t a	k a n · t a
+llores	llo·res	ʝ o · ɾ e s	ʒ o · ɾ e s
+porque	por·que	p o ɾ · k e	p o ɾ · k e
+cantando	can·tan·do	k a n · t a n · d o	k a n · t a n · d o
+alegran	a·le·gran	a · l e · ɣ ɾ a n	a · l e · ɣ ɾ a n
+corazones	co·ra·zo·nes	k o · ɾ a · s o · n e s	k o · ɾ a · s o · n e s
+guion	guion	g j o n	g j o n
+lucía	lu·cí·a	l u · s i · a	l u · s i · a
+tío	tí·o	t i · o	t i · o
+oído	o·í·do	o · i · ð o	o · i · ð o
+caer	ca·er	k a · e ɾ	k a · e ɾ
+héroe	hé·ro·e	e · ɾ o · e	e · ɾ o · e
+océano	o·cé·a·no	o · s e · a · n o	o · s e · a · n o
+piano	pia·no	p j a · n o	p j a · n o
+viuda	viu·da	b j u · ð a	b j u · ð a
+fuego	fue·go	f w e · ɣ o	f w e · ɣ o
+bueno	bue·no	b w e · n o	b w e · n o
+nuevo	nue·vo	n w e · β o	n w e · β o
+averiguáis	a·ve·ri·guáis	a · β e · ɾ i · ɣ w a j s	a · β e · ɾ i · ɣ w a j s
+uruguay	u·ru·guay	u · ɾ u · ɣ w a j	u · ɾ u · ɣ w a j
+miau	miau	m j a w	m j a w
+aire	ai·re	a j · ɾ e	a j · ɾ e
+auto	au·to	a w · t o	a w · t o
+europa	eu·ro·pa	e w · ɾ o · p a	e w · ɾ o · p a
+oigo	oi·go	o j · ɣ o	o j · ɣ o
+deuda	deu·da	d e w · ð a	d e w · ð a
+bien	bien	b j e n	b j e n
+siempre	siem·pre	s j e m · p ɾ e	s j e m · p ɾ e
+tiempo	tiem·po	t j e m · p o	t j e m · p o
+puerta	puer·ta	p w e ɾ · t a	p w e ɾ · t a
+ciencia	cien·cia	s j e n · s j a	s j e n · s j a
+escuela	es·cue·la	e s · k w e · l a	e s · k w e · l a
+historia	his·to·ria	i s · t o · ɾ j a	i s · t o · ɾ j a
+hermano	her·ma·no	e ɾ · m a · n o	e ɾ · m a · n o
+hablar	ha·blar	a · β l a ɾ	a · β l a ɾ
+almohada	al·mo·ha·da	a l · m o · a · ð a	a l · m o · a · ð a
+zanahoria	za·na·ho·ria	s a · n a · o · ɾ j a	s a · n a · o · ɾ j a
+búsqueda	bús·que·da	b u s · k e · ð a	b u s · k e · ð a
+quince	quin·ce	k i n · s e	k i n · s e
+química	quí·mi·ca	k i · m i · k a	k i · m i · k a
+equipo	e·qui·po	e · k i · p o	e · k i · p o
+pequeño	pe·que·ño	p e · k e · ɲ o	p e · k e · ɲ o
+guerrero	gue·rre·ro	g e · r e · ɾ o	g e · r e · ɾ o
+seguir	se·guir	s e · ɣ i ɾ	s e · ɣ i ɾ
+lingüística	lin·güís·ti·ca	l i ŋ · g w i s · t i · k a	l i ŋ · g w i s · t i · k a
+antigüedad	an·ti·güe·dad	a n · t i · ɣ w e · ð a ð	a n · t i · ɣ w e · ð a ð
+desagüe	de·sa·güe	d e · s a · ɣ w e	d e · s a · ɣ w e
+conmigo	con·mi·go	k o n · m i · ɣ o	k o n · m i · ɣ o
+inmenso	in·men·so	i n · m e n · s o	i n · m e n · s o
+ombligo	om·bli·go	o m · b l i · ɣ o	o m · b l i · ɣ o
+hambre	ham·bre	a m · b ɾ e	a m · b ɾ e
+sangre	san·gre	s a ŋ · g ɾ e	s a ŋ · g ɾ e
+cinco	cin·co	s i ŋ · k o	s i ŋ · k o
+banco	ban·co	b a ŋ · k o	b a ŋ · k o
+tango	tan·go	t a ŋ · g o	t a ŋ · g o
+ponga	pon·ga	p o ŋ · g a	p o ŋ · g a
+monja	mon·ja	m o ŋ · x a	m o ŋ · x a
+naranja	na·ran·ja	n a · ɾ a ŋ · x a	n a · ɾ a ŋ · x a
+arroz	a·rroz	a · r o s	a · r o s
+ferrocarril	fe·rro·ca·rril	f e · r o · k a · r i l	f e · r o · k a · r i l
+sombrero	som·bre·ro	s o m · b ɾ e · ɾ o	s o m · b ɾ e · ɾ o
+cumpleaños	cum·ple·a·ños	k u m · p l e · a · ɲ o s	k u m · p l e · a · ɲ o s
+pájaro	pá·ja·ro	p a · x a · ɾ o	p a · x a · ɾ o
+música	mú·si·ca	m u · s i · k a	m u · s i · k a
+teléfono	te·lé·fo·no	t e · l e · f o · n o	t e · l e · f o · n o
+árbol	ár·bol	a ɾ · β o l	a ɾ · β o l
+césped	cés·ped	s e s · p e ð	s e s · p e ð
+reloj	re·loj	r e · l o x	r e · l o x
+madrid	ma·drid	m a · ð ɾ i ð	m a · ð ɾ i ð
+ciudadano	ciu·da·da·no	s j u · ð a · ð a · n o	s j u · ð a · ð a · n o
+felicidad	fe·li·ci·dad	f e · l i · s i · ð a ð	f e · l i · s i · ð a ð
+coche	co·che	k o · tʃ e	k o · tʃ e
+yegua	ye·gua	ʝ e · ɣ w a	ʒ e · ɣ w a
+joya	jo·ya	x o · ʝ a	x o · ʒ a
+playa	pla·ya	p l a · ʝ a	p l a · ʒ a
+mayo	ma·yo	m a · ʝ o	m a · ʒ o
+hay	hay	a j	a j
+voy	voy	b o j	b o j
+caballo	ca·ba·llo	k a · β a · ʝ o	k a · β a · ʒ o
+ella	e·lla	e · ʝ a	e · ʒ a
+pollo	po·llo	p o · ʝ o	p o · ʒ o
+sello	se·llo	s e · ʝ o	s e · ʒ o
+aunque	aun·que	a w ŋ · k e	a w ŋ · k e
+ruido	rui·do	r w i · ð o	r w i · ð o
+fuimos	fui·mos	f w i · m o s	f w i · m o s
+dieciséis	die·ci·séis	d j e · s i · s e j s	d j e · s i · s e j s
+veinte	vein·te	b e j n · t e	b e j n · t e
+seis	seis	s e j s	s e j s
+treinta	trein·ta	t ɾ e j n · t a	t ɾ e j n · t a
+paraguay	pa·ra·guay	p a · ɾ a · ɣ w a j	p a · ɾ a · ɣ w a j
+explicar	ex·pli·car	e k s · p l i · k a ɾ	e k s · p l i · k a ɾ
+excelente	ex·ce·len·te	e k s · s e · l e n · t e	e k s · s e · l e n · t e
+atleta	at·le·ta	a t · l e · t a	a t · l e · t a
+adiós	a·diós	a · ð j o s	a · ð j o s
+piojo	pio·jo	p j o · x o	p j o · x o
+bahía	ba·hí·a	b a · i · a	b a · i · a
+prohíbe	pro·hí·be	p ɾ o · i · β e	p ɾ o · i · β e
+rehusar	rehu·sar	r e w · s a ɾ	r e w · s a ɾ

@@ -16,16 +16,19 @@ use crate::layout::studio::{CANVAS_H, CANVAS_W, EDITOR, STATUS_X};
 use crate::panels::header::{self, Brand};
 use crate::sampler::{BrowserFiles, SamplerApp, SamplerContext};
 use crate::screenshot::ScreenshotPlan;
+use crate::singer::{SingerApp, SingerContext};
 use crate::theme::{ACCENT_LFO, BG};
 use crate::widgets::meter::MeterBallistics;
 use egui::{Event, Ui};
 use sinte_core::constants::{DRUM_SEQ_VELOCITY, STUDIO_MAX_TRACKS};
+use sinte_core::singer::LyricSender;
 use sinte_core::studio::{RecorderConsumer, SongSender, StudioShared, TrackIndex, TrackKind};
 use sinte_core::{Note, NoteEvent, NoteSink, QueueFull};
 use sinte_preset::PresetLibrary;
 use sinte_preset::drums::{DrumKitLibrary, drum_library};
 use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader, SampleRef, SampleStatus};
 use sinte_preset::sampler::{SamplerLibrary, sampler_library};
+use sinte_preset::singer::{SingerLibrary, singer_library};
 use sinte_preset::studio::{Project, ProjectLibrary, project_library};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -65,6 +68,8 @@ pub struct StudioLibraries {
     pub drums: Option<DrumKitLibrary>,
     /// Presets de las pistas SAMPLER.
     pub sampler: Option<SamplerLibrary>,
+    /// Presets de las pistas VOZ (spec 022).
+    pub singer: Option<SingerLibrary>,
     /// Proyectos del estudio.
     pub projects: Option<ProjectLibrary>,
 }
@@ -76,6 +81,7 @@ impl StudioLibraries {
             synth: Some(PresetLibrary::new(dir)),
             drums: Some(drum_library(dir)),
             sampler: Some(sampler_library(dir)),
+            singer: Some(singer_library(dir)),
             projects: Some(project_library(dir)),
         })
     }
@@ -126,6 +132,8 @@ pub struct StudioContext {
     /// Un cargador de samples por ranura (pistas SAMPLER, spec 014), conectado ya a su motor
     /// o a la espera de él.
     pub samplers: Vec<Arc<SampleLoader>>,
+    /// Envío de la letra en vivo de cada ranura (pistas VOZ, spec 022); vacío: sin letra en vivo.
+    pub lyrics: Vec<Option<LyricSender>>,
 }
 
 /// Panel incrustado de una pista.
@@ -133,6 +141,7 @@ enum Editor {
     Sinte(Box<SinteApp>),
     Drums(Box<DrumsApp>),
     Sampler(Box<SamplerApp>),
+    Singer(Box<SingerApp>),
 }
 
 impl Editor {
@@ -141,6 +150,7 @@ impl Editor {
             Self::Sinte(app) => app.show(ui),
             Self::Drums(app) => app.show(ui),
             Self::Sampler(app) => app.show(ui),
+            Self::Singer(app) => app.show(ui),
         }
     }
 
@@ -148,6 +158,7 @@ impl Editor {
         match self {
             Self::Sinte(app) => app.release_all_notes(),
             Self::Sampler(app) => app.release_all_notes(),
+            Self::Singer(app) => app.release_all_notes(),
             Self::Drums(_) => {}
         }
     }
@@ -180,6 +191,9 @@ pub struct StudioApp {
     dirty_checked_at: f64,
     editors: Vec<Option<(TrackKind, Editor)>>,
     samplers: Vec<Arc<SampleLoader>>,
+    lyrics: Vec<Option<LyricSender>>,
+    /// Clip cuya letra muestra el editor VOZ abierto.
+    lyric_clip: Option<usize>,
     view: View,
     keyboard: KeyboardState,
     focused: bool,
@@ -218,6 +232,8 @@ impl StudioApp {
             dirty_checked_at: 0.0,
             editors: (0..STUDIO_MAX_TRACKS).map(|_| None).collect(),
             samplers: ctx.samplers,
+            lyrics: ctx.lyrics,
+            lyric_clip: None,
             view: View::Arrange,
             keyboard: KeyboardState::default(),
             focused: true,
@@ -239,6 +255,7 @@ impl StudioApp {
                 Editor::Sinte(app) => app.set_midi_port(port.clone()),
                 Editor::Drums(app) => app.set_midi_port(port.clone()),
                 Editor::Sampler(app) => app.set_midi_port(port.clone()),
+                Editor::Singer(app) => app.set_midi_port(port.clone()),
             }
         }
         self.midi_port = port;
@@ -628,14 +645,15 @@ impl StudioApp {
             .selected()
             .and_then(|t| self.shared.slot(t).kind());
         match kind {
-            Some(TrackKind::Sinte | TrackKind::Sampler) => match self.keyboard.on_key(key, pressed)
-            {
-                Some(KeyAction::NoteOn(note)) => {
-                    self.send(NoteEvent::note_on(note, KEYBOARD_VELOCITY));
+            Some(TrackKind::Sinte | TrackKind::Sampler | TrackKind::Singer) => {
+                match self.keyboard.on_key(key, pressed) {
+                    Some(KeyAction::NoteOn(note)) => {
+                        self.send(NoteEvent::note_on(note, KEYBOARD_VELOCITY));
+                    }
+                    Some(KeyAction::NoteOff(note)) => self.send(NoteEvent::NoteOff { note }),
+                    _ => {}
                 }
-                Some(KeyAction::NoteOff(note)) => self.send(NoteEvent::NoteOff { note }),
-                _ => {}
-            },
+            }
             Some(TrackKind::Drums) if pressed => {
                 if let Some(crate::drums::keys::KeyAction::Hit(track)) =
                     crate::drums::keys::action_for(key)
@@ -650,7 +668,7 @@ impl StudioApp {
 
     // --- vista EDIT ---
 
-    fn build_editor(&self, track: TrackIndex, kind: TrackKind) -> Editor {
+    fn build_editor(&mut self, track: TrackIndex, kind: TrackKind) -> Editor {
         let slot = self.shared.slot(track);
         let notes: Box<dyn NoteSink + Send> = Box::new(self.notes.clone());
         let loader = self
@@ -686,6 +704,46 @@ impl StudioApp {
                 presets: self.libraries.sampler.clone(),
                 accept_drops: true,
             }))),
+            TrackKind::Singer => Editor::Singer(Box::new(SingerApp::new(SingerContext {
+                shared: Arc::clone(&slot.singer),
+                lyrics: self.lyrics.get_mut(track.get()).and_then(Option::take),
+                notes,
+                audio_device: self.audio_device.clone(),
+                midi_port: self.midi_port.clone(),
+                screenshot: None,
+                presets: self.libraries.singer.clone(),
+                lyric: String::new(),
+            }))),
+        }
+    }
+
+    /// Clip de `track` cuya letra edita la vista EDIT: el seleccionado si es de la pista, si no
+    /// el primero de la pista.
+    fn lyric_clip_of(&self, track: TrackIndex) -> Option<usize> {
+        let clips = self.session.arrangement().clips();
+        self.session
+            .selected()
+            .filter(|i| clips.get(*i).is_some_and(|c| c.track() == track))
+            .or_else(|| clips.iter().position(|c| c.track() == track))
+    }
+
+    /// Lleva la letra del clip al editor VOZ y los cambios del editor al clip (deshacible).
+    fn sync_lyric(&mut self, track: TrackIndex) {
+        let clip = self.lyric_clip_of(track);
+        let Some(Some((_, Editor::Singer(app)))) = self.editors.get_mut(track.get()) else {
+            return;
+        };
+        if clip != self.lyric_clip {
+            let text = clip
+                .and_then(|i| self.session.arrangement().get(i))
+                .and_then(|c| c.lyric().map(|l| l.as_str().to_owned()))
+                .unwrap_or_default();
+            app.set_lyric_text(&text);
+            self.lyric_clip = clip;
+            return;
+        }
+        if let (Some(change), Some(index)) = (app.take_lyric_change(), clip) {
+            let _ = self.session.edit(|a| a.set_lyric(index, change));
         }
     }
 
@@ -735,6 +793,9 @@ impl StudioApp {
                 ui.set_clip_rect(rect);
                 editor.show(ui);
             });
+        }
+        if self.shared.slot(track).kind() == Some(TrackKind::Singer) {
+            self.sync_lyric(track);
         }
     }
 

@@ -8,7 +8,8 @@ use anyhow::anyhow;
 use sinte_audio::{spawn_monitor, start_output_with};
 use sinte_core::constants::EVENT_QUEUE_CAPACITY;
 use sinte_core::constants::STUDIO_MAX_TRACKS;
-use sinte_core::studio::{StudioEngine, StudioShared, recorder_channel, song_channel};
+use sinte_core::singer::LyricSender;
+use sinte_core::studio::{StudioEngine, StudioShared, TrackIndex, recorder_channel, song_channel};
 use sinte_core::{EngineMetrics, SampleRate, event_queue};
 use sinte_gui::studio::{Exporter, StudioContext, StudioLibraries};
 use sinte_preset::sampler::loader::{LoadOrigin, SampleLoader};
@@ -50,6 +51,20 @@ fn project_samplers(project: Option<&Project>) -> Vec<Arc<SampleLoader>> {
     samplers
 }
 
+/// La letra en vivo de cada ranura (spec 022). El motor se crea al abrir el audio y las
+/// devuelve por un canal.
+fn lyric_senders(engine: &mut StudioEngine) -> Vec<Option<LyricSender>> {
+    TrackIndex::all()
+        .map(|t| engine.take_lyric_sender(t))
+        .collect()
+}
+
+fn libraries() -> StudioLibraries {
+    let presets_dir =
+        crate::run::preset_library().and_then(|lib| lib.dir().map(std::path::Path::to_path_buf));
+    StudioLibraries::in_dir(presets_dir.as_deref())
+}
+
 /// Ejecuta el modo en vivo.
 ///
 /// # Errors
@@ -70,6 +85,7 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
     let samplers = project_samplers(project.as_ref());
 
     let midi = try_midi(&args.play, midi_tx);
+    let (lyric_tx, lyric_rx) = std::sync::mpsc::channel();
     let audio = {
         let shared = Arc::clone(&shared);
         let metrics = Arc::clone(&metrics);
@@ -82,8 +98,9 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
                 vec![gui_rx, midi_rx],
                 metrics,
                 move |sample_rate: SampleRate| {
-                    let engine =
+                    let mut engine =
                         StudioEngine::new(sample_rate, seed, shared, song_rx, Some(record_tx));
+                    let _ = lyric_tx.send(lyric_senders(&mut engine));
                     engine_with_samplers(engine, &samplers)
                 },
             )
@@ -93,9 +110,7 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
         Arc::clone(&metrics),
         Duration::from_secs(args.play.metrics_interval),
     )?;
-    let presets_dir =
-        crate::run::preset_library().and_then(|lib| lib.dir().map(std::path::Path::to_path_buf));
-    let libraries = StudioLibraries::in_dir(presets_dir.as_deref());
+    let libraries = libraries();
     let context = StudioContext {
         shared,
         songs,
@@ -109,6 +124,7 @@ pub fn play(args: &StudioPlayArgs) -> anyhow::Result<()> {
         browser_files: None,
         project,
         samplers,
+        lyrics: lyric_rx.try_recv().unwrap_or_default(),
     };
     sinte_gui::studio::run(context).map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))?;
     drop(audio);

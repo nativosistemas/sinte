@@ -11,6 +11,7 @@ pub mod factory;
 pub mod format;
 pub mod library;
 pub mod sampler;
+pub mod singer;
 pub mod studio;
 pub mod text_store;
 

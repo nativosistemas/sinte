@@ -9,6 +9,7 @@ use crate::constants::{
     STUDIO_MAX_TRACKS, TICKS_PER_BAR,
 };
 use crate::events::Note;
+use crate::singer::Lyric;
 use thiserror::Error;
 
 /// Índice de pista (ranura) validado: `0..8`.
@@ -90,6 +91,8 @@ pub struct Clip {
     start: u64,
     length: u64,
     notes: Vec<ClipNote>,
+    /// Letra de un clip de una pista VOZ (spec 022).
+    lyric: Option<Lyric>,
 }
 
 impl Clip {
@@ -123,7 +126,19 @@ impl Clip {
             start,
             length,
             notes,
+            lyric: None,
         })
+    }
+
+    /// El mismo clip con otra letra (spec 022).
+    #[must_use]
+    pub fn with_lyric(self, lyric: Option<Lyric>) -> Self {
+        Self { lyric, ..self }
+    }
+
+    /// Letra del clip.
+    pub const fn lyric(&self) -> Option<&Lyric> {
+        self.lyric.as_ref()
     }
 
     /// Pista.
@@ -317,7 +332,24 @@ impl Arrangement {
         Ok(start)
     }
 
-    /// Duplica un clip justo detrás de él y devuelve el índice de la copia.
+    /// Cambia la letra de un clip (spec 022).
+    ///
+    /// # Errors
+    /// [`ArrangementError::NoSuchClip`].
+    pub fn set_lyric(
+        &mut self,
+        index: usize,
+        lyric: Option<Lyric>,
+    ) -> Result<(), ArrangementError> {
+        let clip = self
+            .clips
+            .get_mut(index)
+            .ok_or(ArrangementError::NoSuchClip)?;
+        clip.lyric = lyric;
+        Ok(())
+    }
+
+    /// Duplica un clip justo detrás de él (con su letra) y devuelve el índice de la copia.
     ///
     /// # Errors
     /// [`ArrangementError::NoSuchClip`], [`ArrangementError::OutOfRange`] si la copia no cabe, o

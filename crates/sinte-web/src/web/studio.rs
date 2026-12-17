@@ -79,6 +79,7 @@ fn launch(document: &web_sys::Document) {
         synth: storage::library(crate::PRESET_KEY_PREFIX),
         drums: storage::library(crate::DRUMS_KIT_KEY_PREFIX),
         sampler: storage::library(crate::SAMPLER_PRESET_KEY_PREFIX),
+        singer: storage::library(crate::SINGER_PRESET_KEY_PREFIX),
         projects: storage::store(crate::STUDIO_PROJECT_KEY_PREFIX)
             .map(|store| ProjectLibrary::in_store(store, crate::STUDIO_PROJECT_KEY_PREFIX)),
     };
@@ -97,6 +98,8 @@ fn launch(document: &web_sys::Document) {
         })),
         project: None,
         samplers: samplers.clone(),
+        // Sinte Voz en el navegador queda para su propia spec (spec 022, «Fuera de alcance»).
+        lyrics: Vec::new(),
     };
     start::run_panel(document, canvas, midi_ports, audio, move || StudioPanel {
         app: StudioApp::new(context),
