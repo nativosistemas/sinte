@@ -33,6 +33,7 @@ pub mod reverb;
 pub mod sampler;
 pub mod shaper;
 pub mod smoother;
+pub mod string;
 pub mod studio;
 pub mod voice;
 pub mod voice_alloc;

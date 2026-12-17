@@ -656,3 +656,76 @@ fn saw_pulse_mixes_both_and_follows_pwm() {
     let wide = sustained_left(&store, 45);
     assert!(mix.iter().zip(&wide).any(|(a, b)| (a - b).abs() > 0.1));
 }
+
+// --- Spec 021: cuerda pulsada (Karplus-Strong) ---
+
+fn pluck_store() -> ParamStore {
+    let store = ParamStore::new();
+    store.set(ParamId::Waveform, 7.0).unwrap();
+    store
+}
+
+#[test]
+fn pluck_rings_at_the_played_note() {
+    for midi in [45_u8, 57, 69] {
+        let s = sustained_left(&pluck_store(), midi);
+        let hz = midi_hz(midi);
+        let at = tone_level(&s, hz);
+        let below = tone_level(&s, hz * 0.944);
+        let above = tone_level(&s, hz * 1.059);
+        assert!(
+            at > 5.0 * below.max(above),
+            "nota {midi}: {at} contra {below} / {above}"
+        );
+    }
+}
+
+#[test]
+fn pluck_fades_while_the_key_is_held() {
+    let mut e = engine_with(&pluck_store());
+    e.handle_event(NoteEvent::note_on(note(57), 100));
+    let early: Vec<f32> = render(&mut e, 4_800).iter().map(|f| f.l).collect();
+    render(&mut e, 96_000);
+    let late: Vec<f32> = render(&mut e, 4_800).iter().map(|f| f.l).collect();
+    assert!(
+        rms(&late) < 0.5 * rms(&early),
+        "{} → {}",
+        rms(&early),
+        rms(&late)
+    );
+}
+
+#[test]
+fn pluck_tone_does_not_touch_other_waveforms() {
+    let store = saw_store();
+    let a = sustained_left(&store, 45);
+    store.set(ParamId::PluckTone, 1.0).unwrap();
+    let b = sustained_left(&store, 45);
+    assert_eq!(a, b);
+}
+
+#[test]
+fn pluck_tone_brightens_the_string() {
+    let store = pluck_store();
+    store.set(ParamId::PluckTone, 0.0).unwrap();
+    let dark = brightness(&sustained_left(&store, 45));
+    store.set(ParamId::PluckTone, 1.0).unwrap();
+    let bright = brightness(&sustained_left(&store, 45));
+    assert!(bright > 1.5 * dark, "oscuro {dark}, brillante {bright}");
+}
+
+#[test]
+fn pluck_chord_stays_bounded() {
+    let store = pluck_store();
+    store.set(ParamId::PluckTone, 1.0).unwrap();
+    let mut e = engine_with(&store);
+    for midi in [40_u8, 45, 50, 55, 59, 64] {
+        e.handle_event(NoteEvent::note_on(note(midi), 127));
+    }
+    let buf = render(&mut e, 48_000);
+    assert!(
+        buf.iter()
+            .all(|f| f.l.is_finite() && f.l.abs() <= 1.0 && f.r.abs() <= 1.0)
+    );
+    assert!(buf.iter().any(|f| f.l.abs() > 0.05));
+}

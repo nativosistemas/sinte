@@ -34,6 +34,7 @@ struct Smoothed {
     polarity: Smoother,
     sub_level: Smoother,
     pulse_width: Smoother,
+    pluck_tone: Smoother,
 }
 
 impl Smoothed {
@@ -49,6 +50,7 @@ impl Smoothed {
             polarity: s(polarity(p)),
             sub_level: s(p.sub_level),
             pulse_width: s(p.pulse_width),
+            pluck_tone: s(p.pluck_tone),
         }
     }
 
@@ -62,6 +64,7 @@ impl Smoothed {
         self.polarity.set_target(polarity(p));
         self.sub_level.set_target(p.sub_level);
         self.pulse_width.set_target(p.pulse_width);
+        self.pluck_tone.set_target(p.pluck_tone);
     }
 }
 
@@ -124,6 +127,10 @@ struct Globals {
     sub_level: f32,
     /// Ciclo de trabajo de la onda PULSE (PW + PWM, acotado).
     pulse_duty: f32,
+    /// TONE de la cuerda pulsada (spec 021).
+    pluck_tone: f32,
+    /// `true` si TONE se está moviendo.
+    tone_moving: bool,
 }
 
 /// LFO y sus profundidades suavizadas (spec 004).
@@ -411,6 +418,7 @@ impl Engine {
             !s.pitch_semitones.is_settled() || !s.detune_cents.is_settled() || lfo.pitch_active;
         let phases_moving = !s.phase_offset.is_settled() || !s.stereo_phase.is_settled();
         let pan_moving = !s.pan.is_settled();
+        let tone_moving = !s.pluck_tone.is_settled();
         let globals = Globals {
             pitch: s.pitch_semitones.next_sample() + lfo.pitch_semitones,
             detune: s.detune_cents.next_sample(),
@@ -423,6 +431,8 @@ impl Engine {
             sub_level: s.sub_level.next_sample(),
             pulse_duty: (s.pulse_width.next_sample() + lfo.pwm)
                 .clamp(MIN_PULSE_DUTY, MAX_PULSE_DUTY),
+            pluck_tone: s.pluck_tone.next_sample(),
+            tone_moving,
         };
         let phase_offset = s.phase_offset.next_sample();
         let stereo_phase = s.stereo_phase.next_sample();
@@ -471,6 +481,8 @@ impl Engine {
             pitch_moving: g.pitch_moving,
             filter_mod_octaves: g.filter_mod_octaves,
             sub_level: g.sub_level,
+            pluck_tone: (self.waveform == Waveform::Pluck).then_some(g.pluck_tone),
+            tone_moving: g.tone_moving,
         };
         let (mut l, mut r) = (0.0, 0.0);
         for voice in &mut self.voices {

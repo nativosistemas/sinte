@@ -183,7 +183,7 @@ fn every_parameter_is_listed_automatable_and_readable() {
     let mut plugin = instance();
     let handle = plugin.plugin_handle();
     let params: PluginParams = handle.get_extension().unwrap();
-    assert_eq!(params.count(&handle), 39);
+    assert_eq!(params.count(&handle), 40);
     let mut ids = HashSet::new();
     let mut names = HashSet::new();
     for (index, id) in (0..).zip(ParamId::ALL) {
@@ -204,9 +204,9 @@ fn every_parameter_is_listed_automatable_and_readable() {
             .unwrap();
         assert_ne!(text, b"", "{id:?}");
     }
-    assert_eq!((ids.len(), names.len()), (39, 39));
+    assert_eq!((ids.len(), names.len()), (40, 40));
     let mut buffer = ParamInfoBuffer::new();
-    assert!(params.get_info(&handle, 39, &mut buffer).is_none());
+    assert!(params.get_info(&handle, 40, &mut buffer).is_none());
 }
 
 #[test]

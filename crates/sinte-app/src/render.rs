@@ -174,6 +174,7 @@ fn params_from(args: &RenderArgs) -> Result<OscillatorParams, RenderError> {
         (ParamId::ReverbMix, args.reverb_mix),
         (ParamId::SubLevel, args.sub),
         (ParamId::PulseWidth, args.pw),
+        (ParamId::PluckTone, args.pluck_tone),
         (ParamId::LfoPwm, args.lfo_pwm),
         (
             ParamId::ChorusMode,

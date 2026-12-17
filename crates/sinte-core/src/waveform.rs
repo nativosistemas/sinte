@@ -45,6 +45,10 @@ pub struct SawPulse {
 /// Ruido blanco (ignora la fase).
 #[derive(Debug, Clone, Copy)]
 pub struct WhiteNoise;
+/// Cuerda pulsada (spec 021). La cuerda tiene estado y la genera la voz
+/// ([`crate::string::StereoString`]); como forma de onda es silencio.
+#[derive(Debug, Clone, Copy)]
+pub struct Pluck;
 
 impl Shape for Sine {
     fn value(&self, t: f32, _dt: f32, _noise: &mut Noise) -> f32 {
@@ -92,6 +96,12 @@ impl Shape for WhiteNoise {
     }
 }
 
+impl Shape for Pluck {
+    fn value(&self, _t: f32, _dt: f32, _noise: &mut Noise) -> f32 {
+        0.0
+    }
+}
+
 static SINE: Sine = Sine;
 static TRIANGLE: Triangle = Triangle;
 static SQUARE: Square = Square;
@@ -100,6 +110,7 @@ static PULSE: Pulse = Pulse {
 };
 static SAW: Saw = Saw;
 static WHITE_NOISE: WhiteNoise = WhiteNoise;
+static PLUCK: Pluck = Pluck;
 static SAW_PULSE: SawPulse = SawPulse {
     duty: PULSE_DUTY_CYCLE,
 };
@@ -115,6 +126,7 @@ impl Waveform {
             Self::Saw => &SAW,
             Self::Noise => &WHITE_NOISE,
             Self::SawPulse => &SAW_PULSE,
+            Self::Pluck => &PLUCK,
         }
     }
 }
@@ -208,6 +220,13 @@ mod tests {
                     assert!(v.is_finite() && v.abs() <= 1.1, "mezcla {duty} {dt} {v}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn pluck_shape_is_silent_the_voice_plays_the_string() {
+        for i in 0..100_u8 {
+            assert_eq!(eval(Waveform::Pluck, f32::from(i) / 100.0), 0.0);
         }
     }
 
