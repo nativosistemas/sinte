@@ -79,7 +79,7 @@ pub struct FormantBackend {
     cascade_coefficients: [SvfCoefficients; FORMANT_COUNT],
     /// Dos resonancias del ruido, cada una de dos etapas (pasabanda de 4.º orden: la explosión de
     /// /p/ o /k/ no deja pasar el ruido agudo que la confundiría con /t/).
-    frication: [Svf; 4],
+    frication: [[Svf; 2]; 2],
     frication_coefficients: [SvfCoefficients; 2],
     /// Antiformante de las nasales y de /l/ (muesca después de la cascada).
     antiformant: Svf,
@@ -118,7 +118,7 @@ impl VoiceBackend for FormantBackend {
             noise: Noise::new(SINGER_NOISE_SEED ^ FRICATION_SEED_OFFSET),
             cascade: [Svf::default(); FORMANT_COUNT],
             cascade_coefficients: [neutral; FORMANT_COUNT],
-            frication: [Svf::default(); 4],
+            frication: [[Svf::default(); 2]; 2],
             frication_coefficients: [neutral; 2],
             antiformant: Svf::default(),
             antiformant_coefficients: neutral,
@@ -135,7 +135,11 @@ impl VoiceBackend for FormantBackend {
     fn reset(&mut self, seed: u64) {
         self.source.reset(seed);
         self.noise = Noise::new(seed ^ FRICATION_SEED_OFFSET);
-        for f in self.cascade.iter_mut().chain(self.frication.iter_mut()) {
+        for f in self
+            .cascade
+            .iter_mut()
+            .chain(self.frication.iter_mut().flatten())
+        {
             f.reset();
         }
         self.antiformant.reset();
@@ -240,11 +244,7 @@ impl FormantBackend {
             y -= at(zero_start, zero) * notch;
             let white = self.noise.next_bipolar() * noise;
             let mut fric = white * high;
-            for (stages, c) in self
-                .frication
-                .chunks_exact_mut(2)
-                .zip(&self.frication_coefficients)
-            {
+            for (stages, c) in self.frication.iter_mut().zip(&self.frication_coefficients) {
                 let mut band = white;
                 for stage in stages {
                     band = stage.process(band, c).band * c.k();
