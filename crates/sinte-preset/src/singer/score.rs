@@ -1,8 +1,8 @@
-//! Partitura `sinte-voz-score` v1 (spec 022, contracts/file-formats.md): tempo, sonido, letra y
-//! notas. Se valida como entrada no confiable (Principio III) y se canta convirtiéndola en un
+//! Partitura `sinte-voz-score` v1 (spec 022) y v2 (spec 023: `engine` y `bank`,
+//! contracts/file-formats.md): tempo, sonido, letra y notas. Se valida como entrada no confiable (Principio III) y se canta convirtiéndola en un
 //! proyecto de una pista VOZ (research R10).
 
-use super::format::{SingerPreset, apply_params, param_value};
+use super::format::{BankRef, SingerPreset, apply_params, params_object};
 use crate::format::{MAX_PRESET_BYTES, json_number, to_f32};
 use crate::studio::{Project, Sound, TrackState};
 use serde_json::{Map, Value};
@@ -10,14 +10,14 @@ use sinte_core::Note;
 use sinte_core::constants::{
     MAX_SCORE_NOTES, MAX_TEMPO_BPM, MIN_TEMPO_BPM, STUDIO_MAX_TICKS, TICKS_PER_BAR, TICKS_PER_BEAT,
 };
-use sinte_core::singer::{Dialect, Lyric, LyricError, SingerParamId, analyze};
+use sinte_core::singer::{Dialect, EngineChoice, Lyric, LyricError, SingerParamId, analyze};
 use sinte_core::studio::{Arrangement, Clip, ClipNote, TrackIndex, TrackKind};
 use thiserror::Error;
 
 /// Identificador del formato.
 pub const SCORE_FORMAT_ID: &str = "sinte-voz-score";
 /// Versión que se escribe y la máxima que se lee.
-pub const SCORE_FORMAT_VERSION: u64 = 1;
+pub const SCORE_FORMAT_VERSION: u64 = 2;
 /// Tempo por defecto.
 pub const DEFAULT_SCORE_TEMPO: f32 = 120.0;
 /// Velocidad por defecto de una nota.
@@ -73,6 +73,10 @@ pub struct Score {
     pub lyric: Lyric,
     /// Notas (1–2048).
     pub notes: Vec<ScoreNote>,
+    /// Motor que reemplaza el del sonido (v2).
+    pub engine: Option<EngineChoice>,
+    /// Banco que reemplaza el del sonido (v2; rutas relativas a la partitura).
+    pub bank: Option<BankRef>,
 }
 
 fn invalid(what: impl Into<String>) -> ScoreError {
@@ -247,6 +251,18 @@ impl Score {
             .map(|(i, n)| parse_note(n, i + 1))
             .collect::<Result<Vec<_>, _>>()?;
         let sound = parse_sound(root.get("sound"), &mut warnings)?;
+        let engine = match root.get("engine") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(
+                v.as_str()
+                    .and_then(|k| EngineChoice::from_key(k.trim()))
+                    .ok_or_else(|| invalid("«engine» debe ser «formantes» o «banco»"))?,
+            ),
+        };
+        let bank = root
+            .get("bank")
+            .filter(|b| !b.is_null())
+            .and_then(|b| BankRef::from_value(b, &mut warnings));
         let score = Self {
             name: root
                 .get("name")
@@ -258,6 +274,8 @@ impl Score {
             dialect,
             lyric,
             notes,
+            engine,
+            bank,
         };
         Ok(DecodedScore { score, warnings })
     }
@@ -266,7 +284,11 @@ impl Score {
     pub fn to_json(&self) -> String {
         let mut root = Map::new();
         root.insert("format".into(), Value::from(SCORE_FORMAT_ID));
-        root.insert("version".into(), Value::from(SCORE_FORMAT_VERSION));
+        let v2 = self.engine.is_some() || self.bank.is_some();
+        root.insert(
+            "version".into(),
+            Value::from(if v2 { SCORE_FORMAT_VERSION } else { 1 }),
+        );
         root.insert("name".into(), Value::from(self.name.as_str()));
         root.insert("tempo".into(), json_number(self.tempo));
         let mut sound = Map::new();
@@ -275,16 +297,18 @@ impl Score {
                 sound.insert("preset".into(), Value::from(name.as_str()));
             }
             ScoreSound::Params(preset) => {
-                let params: Map<String, Value> = SingerParamId::ALL
-                    .iter()
-                    .map(|id| (id.key().to_owned(), param_value(*id, preset.get(*id))))
-                    .collect();
-                sound.insert("params".into(), Value::Object(params));
+                sound.insert("params".into(), Value::Object(params_object(preset)));
             }
         }
         root.insert("sound".into(), Value::Object(sound));
         if let Some(dialect) = self.dialect {
             root.insert("dialect".into(), Value::from(dialect.key()));
+        }
+        if let Some(engine) = self.engine {
+            root.insert("engine".into(), Value::from(engine.key()));
+        }
+        if let Some(bank) = &self.bank {
+            root.insert("bank".into(), bank.to_value());
         }
         root.insert("lyric".into(), Value::from(self.lyric.as_str()));
         let notes = self
@@ -315,6 +339,19 @@ impl Score {
         let mut preset = sound.clone();
         if let Some(dialect) = self.dialect {
             preset.set(SingerParamId::Dialect, f32::from(dialect.index()));
+        }
+        if let Some(engine) = self.engine {
+            preset.set(
+                SingerParamId::Engine,
+                if engine == EngineChoice::Bank {
+                    1.0
+                } else {
+                    0.0
+                },
+            );
+        }
+        if let Some(bank) = &self.bank {
+            preset.bank = Some(bank.clone());
         }
         let end = self.notes.iter().map(ClipNote::end).max().unwrap_or(0);
         let length = end.div_ceil(TICKS_PER_BAR).max(1) * TICKS_PER_BAR;
@@ -401,7 +438,7 @@ mod tests {
             with("notes", r#"[{"note":60,"start":-1,"length":1}]"#),
             Err(ScoreError::Invalid(_))
         ));
-        assert_eq!(with("version", "2"), Err(ScoreError::UnsupportedVersion(2)));
+        assert_eq!(with("version", "3"), Err(ScoreError::UnsupportedVersion(3)));
         assert_eq!(
             Score::from_json(&"x".repeat(70_000)),
             Err(ScoreError::TooLarge)

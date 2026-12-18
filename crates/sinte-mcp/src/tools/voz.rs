@@ -157,6 +157,8 @@ fn inline_score(workspace: &Workspace, args: &Args, name: &str) -> ToolResult<Sc
         dialect,
         lyric,
         notes,
+        engine: None,
+        bank: None,
     })
 }
 

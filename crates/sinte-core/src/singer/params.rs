@@ -1,7 +1,8 @@
-//! Parámetros de Sinte Voz (`SingerParamId`, `SingerParams`): 23 con identificador estable
+//! Parámetros de Sinte Voz (`SingerParamId`, `SingerParams`): 24 con identificador estable
 //! (data-model de la spec 022). Los de ADSR, efectos y salida comparten rango, curva y unidad con
 //! la clave homónima de Sinte ([`ParamId`]).
 
+use super::bank::EngineChoice;
 use super::phones::{Dialect, Phone};
 use crate::constants::{SINGER_DEFAULT_ATTACK_MS, SINGER_DEFAULT_RELEASE_MS};
 use crate::params::{
@@ -74,11 +75,13 @@ pub enum SingerParamId {
     Volume,
     /// Panorama.
     Pan,
+    /// Motor: formantes o banco de voz (spec 023).
+    Engine,
 }
 
 impl SingerParamId {
     /// Número de parámetros.
-    pub const COUNT: usize = 23;
+    pub const COUNT: usize = 24;
     /// Todos los parámetros, en orden de índice.
     pub const ALL: [Self; Self::COUNT] = [
         Self::Tension,
@@ -104,6 +107,7 @@ impl SingerParamId {
         Self::ReverbMix,
         Self::Volume,
         Self::Pan,
+        Self::Engine,
     ];
 
     /// Índice estable (`< COUNT`).
@@ -124,6 +128,7 @@ impl SingerParamId {
             Self::VibDelay => "vib_delay",
             Self::Portamento => "portamento",
             Self::VelSens => "vel_sens",
+            Self::Engine => "engine",
             _ => match self.sinte() {
                 Some(id) => id.key(),
                 None => "",
@@ -156,7 +161,8 @@ impl SingerParamId {
             | Self::VibRate
             | Self::VibDelay
             | Self::Portamento
-            | Self::VelSens => return None,
+            | Self::VelSens
+            | Self::Engine => return None,
         })
     }
 
@@ -192,6 +198,11 @@ impl ParamTable for SingerParamId {
         match self {
             Self::Vowel => vowel_label(index),
             Self::Dialect => Dialect::from_index(index).map(Dialect::label),
+            Self::Engine => match index {
+                0 => Some("FORMANTES"),
+                1 => Some("BANCO"),
+                _ => None,
+            },
             Self::ChorusMode => ChorusMode::from_index(index).map(ChorusMode::label),
             _ => None,
         }
@@ -300,6 +311,14 @@ static SPECS: [SingerSpec; SingerParamId::COUNT] = [
     shared(Id::ReverbMix, ParamId::ReverbMix, None),
     shared(Id::Volume, ParamId::Volume, Some(0.8)),
     shared(Id::Pan, ParamId::Pan, None),
+    own(
+        Id::Engine,
+        "ENGINE",
+        (0.0, 1.0, 0.0),
+        ParamKind::Choice,
+        Unit::None,
+        Taper::Linear,
+    ),
 ];
 
 /// Instantánea saneada de los parámetros de la voz.
@@ -315,6 +334,8 @@ pub struct SingerParams {
     pub vowel: Phone,
     /// Dialecto.
     pub dialect: Dialect,
+    /// Motor (spec 023).
+    pub engine: EngineChoice,
     /// Profundidad del vibrato en cents.
     pub vibrato_cents: f32,
     /// Velocidad del vibrato en Hz.
@@ -373,6 +394,7 @@ impl SingerParams {
                 .copied()
                 .unwrap_or(Phone::A),
             dialect: Dialect::from_index(choice(Id::Dialect)).unwrap_or_default(),
+            engine: EngineChoice::from_index(usize::from(choice(Id::Engine))),
             vibrato_cents: get(Id::Vibrato),
             vib_rate_hz: get(Id::VibRate),
             vib_delay_ms: get(Id::VibDelay),
@@ -402,7 +424,7 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
-    const KEYS: [&str; 23] = [
+    const KEYS: [&str; 24] = [
         "tension",
         "breath",
         "formant",
@@ -426,11 +448,12 @@ mod tests {
         "reverb_mix",
         "volume",
         "pan",
+        "engine",
     ];
 
     #[test]
     fn ids_keys_and_specs_are_consistent() {
-        assert_eq!(SingerParamId::ALL.len(), 23);
+        assert_eq!(SingerParamId::ALL.len(), 24);
         let mut keys = HashSet::new();
         for (i, id) in SingerParamId::ALL.iter().enumerate() {
             assert_eq!(id.index(), i);

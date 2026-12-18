@@ -5,7 +5,7 @@
 
 use super::articulator::{Articulator, SungNote};
 use super::backend::VoiceBackend;
-use super::formant::FormantBackend;
+use super::bank::{BankSender, DualBackend, VoiceBank};
 use super::link::{LyricCommand, LyricLink, LyricSheet};
 use super::params::SingerParams;
 use super::shared::SingerShared;
@@ -25,7 +25,7 @@ fn limit(x: f32) -> f32 {
 
 /// Voz cantada completa.
 #[derive(Debug)]
-pub struct Singer<B: VoiceBackend = FormantBackend> {
+pub struct Singer<B: VoiceBackend = DualBackend> {
     shared: Arc<SingerShared>,
     articulator: Articulator,
     backend: B,
@@ -98,6 +98,7 @@ impl<B: VoiceBackend> Singer<B> {
     /// Vacía la agenda y cierra la voz (saltos, loop, stop). RT.
     pub fn clear_schedule(&mut self) {
         self.articulator.clear();
+        self.backend.cancel_pending();
         self.live_note = None;
     }
 
@@ -176,6 +177,7 @@ impl<B: VoiceBackend> Singer<B> {
 
     fn next_frame(&mut self) -> StereoFrame {
         if self.position >= SINGER_CONTROL_FRAMES {
+            self.articulator.set_bank_ready(self.backend.has_bank());
             let voice = self.articulator.next_frame();
             if self.articulator.is_sounding() || voice.level > 0.0 {
                 self.backend.render(&voice, &mut self.mono);
@@ -209,6 +211,18 @@ impl<B: VoiceBackend> Singer<B> {
     /// Estado compartido.
     pub fn shared(&self) -> &Arc<SingerShared> {
         &self.shared
+    }
+}
+
+impl Singer<DualBackend> {
+    /// Lado no-RT de la cola de bancos de la voz (spec 023; una sola vez).
+    pub fn take_bank_sender(&mut self) -> Option<BankSender> {
+        self.backend.take_bank_sender()
+    }
+
+    /// Pone un banco antes de sonar (render; fuera del audio).
+    pub fn set_bank_immediate(&mut self, bank: Option<Arc<VoiceBank>>) {
+        self.backend.set_bank_immediate(bank);
     }
 }
 

@@ -1,0 +1,38 @@
+{
+  "format": "sinte-voz-score",
+  "version": 1,
+  "name": "Escucha con banco - vocales",
+  "tempo": 90,
+  "sound": {
+    "preset": "Init"
+  },
+  "dialect": "rioplatense",
+  "lyric": "o a u e i",
+  "notes": [
+    {
+      "note": 60,
+      "start": 0.0,
+      "length": 1.5
+    },
+    {
+      "note": 60,
+      "start": 2.5,
+      "length": 1.5
+    },
+    {
+      "note": 60,
+      "start": 5.0,
+      "length": 1.5
+    },
+    {
+      "note": 60,
+      "start": 7.5,
+      "length": 1.5
+    },
+    {
+      "note": 60,
+      "start": 10.0,
+      "length": 1.5
+    }
+  ]
+}

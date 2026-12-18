@@ -5,7 +5,7 @@
 use clap::Parser;
 use sinte_app::logging;
 use sinte_app::render::RenderError;
-use sinte_app::singer::cli::{SingerCli, SingerCommand, SingerPlayArgs};
+use sinte_app::singer::cli::{BancoCommand, SingerCli, SingerCommand, SingerPlayArgs};
 use sinte_app::singer::phonemes::phonemes;
 use sinte_app::singer::render::{SingerRenderRequest, render_score};
 use sinte_preset::singer::{singer_factory_names, singer_library};
@@ -78,6 +78,10 @@ fn execute(command: SingerCommand) -> anyhow::Result<()> {
                     writeln!(out, "usuario  {name}")?;
                 }
             }
+            Ok(())
+        }
+        SingerCommand::Banco(BancoCommand::Info(args)) => {
+            write!(out, "{}", sinte_app::singer::bank::info(&args)?)?;
             Ok(())
         }
         SingerCommand::Devices => {
