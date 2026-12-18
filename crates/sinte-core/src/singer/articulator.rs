@@ -12,10 +12,10 @@ use super::phones::{Phone, PhoneClass, PhonePart};
 use super::syllable::{SungSyllable, Syllable};
 use super::timing::{Plan, Segment, nominal_frames, place, window_start};
 use crate::constants::{
-    A4_FREQUENCY_HZ, A4_MIDI_NOTE, ANTICIPATION_DEPTH, ANTICIPATION_MS, GLIDE_MS,
-    LIVE_ONSET_MAX_MS, MAX_ONSET_LEAD_MS, MIN_VOWEL_MS, SINGER_CONTROL_FRAMES,
-    SINGER_LEVEL_RAMP_MS, SINGER_SCHEDULE_CAPACITY, SINGER_VELOCITY_RANGE_DB, TRANSITION_CV_MS,
-    TRANSITION_VC_MS, TRANSITION_VV_MS, VEL_TENSION_BOOST, VIBRATO_FADE_MS,
+    A4_FREQUENCY_HZ, A4_MIDI_NOTE, GLIDE_MS, LIVE_ONSET_MAX_MS, MAX_ONSET_LEAD_MS, MIN_VOWEL_MS,
+    SINGER_CONTROL_FRAMES, SINGER_LEVEL_RAMP_MS, SINGER_SCHEDULE_CAPACITY,
+    SINGER_VELOCITY_RANGE_DB, TRANSITION_CV_MS, TRANSITION_VC_MS, TRANSITION_VV_MS,
+    VEL_TENSION_BOOST, VIBRATO_FADE_MS,
 };
 use crate::envelope::AdsrEnvelope;
 use crate::events::Note;
@@ -539,7 +539,6 @@ impl Articulator {
         };
         let blend = progress(transition);
         let level_blend = progress(self.frames(SINGER_LEVEL_RAMP_MS).min(transition));
-        let (next, anticipation) = self.anticipation(current, next);
         let cents = self.cents_at(self.now) + self.vibrato_cents();
         let f0_hz = A4_FREQUENCY_HZ * ((cents / 100.0 - A4_MIDI_NOTE) / 12.0).exp2();
         let (gain, tension) = self.velocity_effects();
@@ -548,34 +547,12 @@ impl Articulator {
             to: (current.phone.realized(dialect), current.part),
             blend,
             level_blend,
-            next: (next.phone.realized(dialect), next.part),
-            anticipation,
             f0_hz,
             level: level * gain,
             breath: self.params.breath,
             tension,
             formant_scale: 1.0 + self.params.formant,
         }
-    }
-
-    /// Tramo hacia el que se anticipan los formantes y cuánto (transición VC): en el final de una
-    /// vocal seguida de una consonante, los formantes ya van hacia el locus de esa consonante.
-    fn anticipation(&self, current: Segment, next: Option<Segment>) -> (Segment, f32) {
-        let Some(next) = next.filter(|n| {
-            current.phone.class().is_vocalic()
-                && current.part == PhonePart::Steady
-                && !n.phone.class().is_vocalic()
-        }) else {
-            return (current, 0.0);
-        };
-        let span = next.at.saturating_sub(current.at);
-        let window = self.frames(ANTICIPATION_MS).min(span / 2);
-        let remaining = next.at.saturating_sub(self.now);
-        if window == 0 || remaining >= window {
-            return (next, 0.0);
-        }
-        let reached = f32_of(ratio(window - remaining, window).min(1.0));
-        (next, reached * ANTICIPATION_DEPTH)
     }
 
     /// Tramo actual, anterior y el siguiente, si hay.

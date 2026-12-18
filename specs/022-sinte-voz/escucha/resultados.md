@@ -71,11 +71,9 @@ Medido con un análisis espectral por tramos de 10 ms y fijado en tests
 (`formant.rs` → `calibration`, `tests/singer_articulation.rs`):
 
 1. **Nivel y formantes por separado**: el nivel pasa de un fonema a otro en 6 ms
-   (`SINGER_LEVEL_RAMP_MS`) y los formantes en 55 ms (`TRANSITION_CV_MS`). Antes, la voz tardaba
-   40 ms en entrar después de una explosión y sonaba a oclusiva sonora.
-2. **Transición VC anticipada**: en los últimos 45 ms de una vocal seguida de consonante, los
-   formantes ya van hacia el locus de esa consonante (`ANTICIPATION_MS`, `ANTICIPATION_DEPTH`).
-   Antes se movían durante el silencio de la oclusión, donde no se oyen.
+   (`SINGER_LEVEL_RAMP_MS`) y los formantes en 55 ms (`TRANSITION_CV_MS`). *(Después de la
+   ronda 2: 20 ms y 40 ms.)*
+2. **Transición VC anticipada** (45 ms, profundidad 0,75). *(Quitada después de la ronda 2.)*
 3. **Locus por lugar**: labial F2 800, dental F2 1700 / F3 2700, velar con F2 y F3 juntos
    (2000 / 2250). Antes el velar y el dental casi no se distinguían y las oclusiones sordas usaban
    todas el locus dental.
@@ -83,12 +81,46 @@ Medido con un análisis espectral por tramos de 10 ms y fijado en tests
    (≈ 2,5 kHz), /t/ aguda (≈ 7,7 kHz), entre −14 y −10 dB respecto de /a/; explosiones más largas
    (p 15 ms, t 15 ms, k 25 ms).
 5. **Nasales**: murmullo grave más fuerte (−8 dB) y más amortiguado arriba. **/l/**: F2 más bajo y
-   F2–F3 más anchos. **/r/ y /rr/**: golpes más cortos (20 ms) y menos profundos.
+   F2–F3 más anchos. **/r/ y /rr/**: golpes más cortos (20 ms) y menos profundos. *(Nasales y /l/
+   corregidas en la comparación 3.)*
 6. **/f/** débil y aguda (−19 dB, ≈ 9 kHz); **/x/** media (≈ 2,5 kHz, −14 dB).
 
-## Ronda 2 — palabras nuevas (`palabras-2.wav`)
+## Ronda 2 — 2026-12-17: «no se entiende, está peor»
 
-30 palabras distintas de las de la ronda 1, con varios pares que solo cambian una consonante.
+La lista de `palabras-2.json` no se puntuó: el autor la oyó peor que la ronda 1. Como la ronda 2
+cambiaba varias cosas a la vez, se compararon variantes con palabras ya conocidas (preferencia,
+no inteligibilidad), sin decir cuál era cuál.
+
+### Comparación 1 — gato, queso, luna, miel, perro, fuego
+
+| Variante | Qué tenía | Voto |
+|----------|-----------|------|
+| ronda 1 | la versión de la spec 022 | mal |
+| ronda 2 sin anticipación | nivel de golpe (6 ms), CV 55 ms | mal |
+| ronda 2 sin anticipación, entrada suave | nivel 20 ms, CV 40 ms | mejor |
+| ronda 2 completa | anticipación VC + nivel de golpe | mejor |
+
+### Comparación 2 — las mismas palabras
+
+| Variante | Voto |
+|----------|------|
+| entrada suave sin anticipación | **la mejor** |
+| entrada suave con anticipación | — |
+| ronda 2 completa | — |
+
+Decisión: nivel en 20 ms (`SINGER_LEVEL_RAMP_MS`), formantes CV en 40 ms y **sin anticipación VC**
+(se quitó el mecanismo). Las palabras que más costaron en todas las variantes: **queso** y **luna**.
+
+### Comparación 3 — queso, luna, cola, lino, nuca, canela
+
+| Variante | Voto |
+|----------|------|
+| la ganadora de la comparación 2 | — |
+| más: /l/ clara (F2 1600 Hz, −1,5 dB), nasales con F2–F3 presentes, barra sonora de /b d g/ más baja (−20 dB), explosión de /k/ más aguda (2,3–3,1 kHz) y más larga (30 ms) | **la mejor** |
+
+## Ronda 3 — palabras nuevas (`palabras-3.wav`)
+
+30 palabras que no aparecieron en ninguna ronda ni comparación anterior.
 
 Fecha: · Versión (commit): · Auriculares o parlantes:
 

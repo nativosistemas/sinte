@@ -284,8 +284,9 @@ impl Phone {
             Self::T | Self::B | Self::D | Self::G => 55.0,
             Self::F | Self::S | Self::Sh => 100.0,
             Self::X | Self::Zh => 90.0,
-            Self::P | Self::Yod | Self::Yeismo | Self::N | Self::Ng => 60.0,
-            Self::K | Self::L | Self::M => 70.0,
+            Self::P | Self::Yod | Self::Yeismo | Self::Ng => 60.0,
+            Self::L | Self::M | Self::N => 70.0,
+            Self::K => 75.0,
             Self::Ch | Self::Trill => 110.0,
             Self::Ny => 80.0,
             Self::Tap => crate::constants::TAP_MS,
@@ -340,8 +341,9 @@ const F4_HZ: f32 = 3300.0;
 const F5_HZ: f32 = 3750.0;
 /// Anchos de banda de las vocales (Klatt, 1980).
 const VOWEL_BW: [f32; FORMANT_COUNT] = [60.0, 90.0, 150.0, 200.0, 200.0];
-/// Anchos de banda de las nasales: F1 marcado y el resto muy amortiguado (murmullo grave).
-const NASAL_BW: [f32; FORMANT_COUNT] = [80.0, 300.0, 400.0, 400.0, 400.0];
+/// Anchos de banda de las nasales: F1 marcado y F2–F3 presentes pero amortiguados, para que el
+/// murmullo no suene como la barra sonora de /b d g/.
+const NASAL_BW: [f32; FORMANT_COUNT] = [80.0, 150.0, 250.0, 300.0, 300.0];
 /// Anchos de banda de la lateral /l/: F2 y F3 más anchos que en las vocales.
 const LATERAL_BW: [f32; FORMANT_COUNT] = [70.0, 150.0, 300.0, 300.0, 300.0];
 /// Amplitud de las semivocales (−3 dB).
@@ -350,8 +352,8 @@ const GLIDE_LEVEL: f32 = 0.708;
 const APPROXIMANT_LEVEL: f32 = 0.316;
 /// Amplitud de las nasales (−5 dB): el murmullo tiene que oírse como un sonido sostenido.
 const NASAL_LEVEL: f32 = 0.56;
-/// Amplitud del murmullo sonoro de las oclusivas sonoras (−15 dB).
-const VOICE_BAR_LEVEL: f32 = 0.18;
+/// Amplitud del murmullo sonoro de las oclusivas sonoras (−20 dB): bien por debajo de las nasales.
+const VOICE_BAR_LEVEL: f32 = 0.1;
 
 /// F1–F3 de /a/ (research R5).
 pub const VOWEL_A: [f32; 3] = [830.0, 1350.0, 2450.0];
@@ -419,7 +421,7 @@ const BURST_LABIAL: ([f32; 2], [f32; 2], f32) = ([700.0, 1500.0], [900.0, 1500.0
 /// Explosión dental /t d/: difusa y aguda.
 const BURST_DENTAL: ([f32; 2], [f32; 2], f32) = ([3800.0, 5500.0], [1500.0, 2500.0], 0.3);
 /// Explosión velar /k g/: compacta, en la zona de F2–F3.
-const BURST_VELAR: ([f32; 2], [f32; 2], f32) = ([1900.0, 2600.0], [850.0, 1350.0], 0.0);
+const BURST_VELAR: ([f32; 2], [f32; 2], f32) = ([2300.0, 3100.0], [850.0, 1350.0], 0.0);
 
 /// Objetivo de las oclusivas (oclusión y explosión) y de la oclusión de /tʃ/.
 const fn stop_target(phone: Phone, part: PhonePart) -> FormantTarget {
@@ -500,7 +502,7 @@ pub const fn formant_target(phone: Phone, part: PhonePart) -> FormantTarget {
         (P::N, _) => voiced([250.0, 1500.0, 2600.0], NASAL_BW, NASAL_LEVEL),
         (P::Ny, _) => voiced([250.0, 2000.0, 2800.0], NASAL_BW, NASAL_LEVEL),
         (P::Ng, _) => voiced([250.0, 2000.0, 2250.0], NASAL_BW, NASAL_LEVEL),
-        (P::L, _) => voiced([330.0, 1300.0, 2800.0], LATERAL_BW, 0.6),
+        (P::L, _) => voiced([360.0, 1600.0, 2800.0], LATERAL_BW, 0.7),
         (P::Tap | P::Trill, Part::Closure) => voiced([350.0, 1500.0, 2400.0], VOWEL_BW, 0.3),
         (P::Tap | P::Trill, _) => voiced([450.0, 1400.0, 2300.0], VOWEL_BW, 0.75),
     }

@@ -56,22 +56,13 @@ fn mix(a: &FormantTarget, b: &FormantTarget, blend: f32) -> FormantTarget {
     out
 }
 
-/// Objetivo del bloque: formantes y forma del ruido de `formants` (acercados a `next` según
-/// `anticipation`) y niveles de `levels`.
-fn shape(
-    formants: &FormantTarget,
-    levels: &FormantTarget,
-    next: &FormantTarget,
-    anticipation: f32,
-) -> FormantTarget {
-    let toward = mix(formants, next, anticipation);
+/// Objetivo del bloque: formantes y forma del ruido de `formants`, niveles de `levels`.
+fn shape(formants: &FormantTarget, levels: &FormantTarget) -> FormantTarget {
     FormantTarget {
         voicing: levels.voicing,
         frication: levels.frication,
         fric_hp: levels.fric_hp,
-        fric_hz: formants.fric_hz,
-        fric_bw: formants.fric_bw,
-        ..toward
+        ..*formants
     }
 }
 
@@ -146,12 +137,9 @@ impl VoiceBackend for FormantBackend {
     fn render(&mut self, frame: &VoiceFrame, out: &mut [f32]) {
         let from = formant_target(frame.from.0, frame.from.1);
         let to = formant_target(frame.to.0, frame.to.1);
-        let next = formant_target(frame.next.0, frame.next.1);
         let target = shape(
             &mix(&from, &to, frame.blend),
             &mix(&from, &to, frame.level_blend),
-            &next,
-            frame.anticipation,
         );
         let scale = if frame.formant_scale.is_finite() {
             frame.formant_scale.clamp(0.5, 1.5)
@@ -263,8 +251,6 @@ mod tests {
             to: (phone, PhonePart::Steady),
             blend: 1.0,
             level_blend: 1.0,
-            next: (phone, PhonePart::Steady),
-            anticipation: 0.0,
             f0_hz: 130.0,
             level,
             breath: 0.0,
@@ -336,10 +322,8 @@ mod calibration {
             let frame = VoiceFrame {
                 from: (phone, part),
                 to: (phone, part),
-                next: (phone, part),
                 blend: 1.0,
                 level_blend: 1.0,
-                anticipation: 0.0,
                 f0_hz: 130.0,
                 level: 1.0,
                 breath: 0.0,
