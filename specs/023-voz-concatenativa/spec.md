@@ -36,6 +36,10 @@ Sinte se publica con licencia `MIT OR Apache-2.0`. Los bancos de terceros tienen
   atribución. Pero restringe ciertos contenidos y el autor puede pedir que se retire contenido publicado.
   Esas condiciones no son compatibles con la licencia de Sinte, así que **no se incluye en el
   repositorio**: Sinte lo carga desde una carpeta del usuario, que lo descarga del sitio del autor.
+- **Camila Melodía** (Yesi-chan, Act2.4; japonés, inglés y español): se puede distribuir gratis, pero
+  prohíbe el uso comercial y modificar las grabaciones (el `oto.ini` solo se puede editar para mejorar la
+  calidad). Tampoco se incluye en el repositorio, ni se usa para generar archivos de prueba: sirve como
+  segundo banco de prueba, cargado desde una carpeta del usuario, para uso no comercial.
 - El **banco del autor de Sinte** podrá incluirse en el repositorio si él lo publica con una licencia
   compatible (por ejemplo, CC BY 4.0 o la misma de Sinte).
 
@@ -51,6 +55,9 @@ como hoy.
   automáticamente. Sinte lee el formato estándar de UTAU para que los dos funcionen igual.
 - Q: ¿Se incluye MARIAN DIVINO en el repositorio? → A: No (condiciones de uso incompatibles con
   `MIT OR Apache-2.0`); se carga desde una carpeta del usuario.
+- Q: ¿Y Camila Melodía (Act2.4), que encontró el autor? → A: Tampoco se incluye (uso no comercial y sin
+  modificar las grabaciones); se usa como segundo banco de prueba desde una carpeta del usuario. Si su
+  esquema de alias no es VCCV ni CV (la página la describe como VCV), se agrega VCV a FR-2303.
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
