@@ -153,7 +153,8 @@ una hoja nueva.
 | Campo | Tipo | Rango |
 |-------|------|-------|
 | `from`, `to` | `Phone` | fonemas entre los que se está pasando (ya sin `Yeismo`) |
-| `blend` | `f32` | 0–1: avance de la transición de `from` a `to` |
+| `blend` | `f32` | 0–1: avance de la transición de los formantes de `from` a `to` |
+| `level_blend` | `f32` | 0–1: avance del nivel (voz y ruido); llega a 1 en `SINGER_LEVEL_RAMP_MS` (20 ms) |
 | `f0_hz` | `f64` | `[VOICE_MIN_HZ, VOICE_MAX_HZ]` = [50, 1600], con portamento y vibrato aplicados |
 | `level` | `f32` | 0–1 (envolvente ADSR × velocidad) |
 | `breath`, `tension` | `f32` | 0–1 (de los parámetros) |

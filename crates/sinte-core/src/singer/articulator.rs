@@ -13,8 +13,9 @@ use super::syllable::{SungSyllable, Syllable};
 use super::timing::{Plan, Segment, nominal_frames, place, window_start};
 use crate::constants::{
     A4_FREQUENCY_HZ, A4_MIDI_NOTE, GLIDE_MS, LIVE_ONSET_MAX_MS, MAX_ONSET_LEAD_MS, MIN_VOWEL_MS,
-    SINGER_CONTROL_FRAMES, SINGER_SCHEDULE_CAPACITY, SINGER_VELOCITY_RANGE_DB, TRANSITION_CV_MS,
-    TRANSITION_VC_MS, TRANSITION_VV_MS, VEL_TENSION_BOOST, VIBRATO_FADE_MS,
+    SINGER_CONTROL_FRAMES, SINGER_LEVEL_RAMP_MS, SINGER_SCHEDULE_CAPACITY,
+    SINGER_VELOCITY_RANGE_DB, TRANSITION_CV_MS, TRANSITION_VC_MS, TRANSITION_VV_MS,
+    VEL_TENSION_BOOST, VIBRATO_FADE_MS,
 };
 use crate::envelope::AdsrEnvelope;
 use crate::events::Note;
@@ -524,14 +525,20 @@ impl Articulator {
     }
 
     fn voice_frame(&self, level: f32) -> VoiceFrame {
-        let (current, previous, next_at) = self.segments_now();
+        let (current, previous, next) = self.segments_now();
+        let next_at = next.map(|s| s.at);
         let dialect = self.params.dialect;
+        let elapsed = self.now.saturating_sub(current.at);
         let transition = self.transition_frames(previous, current, next_at);
-        let blend = if transition == 0 {
-            1.0
-        } else {
-            f32_of(ratio(self.now.saturating_sub(current.at), transition).min(1.0))
+        let progress = |frames: u64| {
+            if frames == 0 {
+                1.0
+            } else {
+                f32_of(ratio(elapsed, frames).min(1.0))
+            }
         };
+        let blend = progress(transition);
+        let level_blend = progress(self.frames(SINGER_LEVEL_RAMP_MS).min(transition));
         let cents = self.cents_at(self.now) + self.vibrato_cents();
         let f0_hz = A4_FREQUENCY_HZ * ((cents / 100.0 - A4_MIDI_NOTE) / 12.0).exp2();
         let (gain, tension) = self.velocity_effects();
@@ -539,6 +546,7 @@ impl Articulator {
             from: (previous.phone.realized(dialect), previous.part),
             to: (current.phone.realized(dialect), current.part),
             blend,
+            level_blend,
             f0_hz,
             level: level * gain,
             breath: self.params.breath,
@@ -547,8 +555,8 @@ impl Articulator {
         }
     }
 
-    /// Tramo actual, anterior y comienzo del siguiente.
-    fn segments_now(&self) -> (Segment, Segment, Option<u64>) {
+    /// Tramo actual, anterior y el siguiente, si hay.
+    fn segments_now(&self) -> (Segment, Segment, Option<Segment>) {
         let timeline = self.timeline.get(..self.timeline_len).unwrap_or(&[]);
         let index = timeline.partition_point(|s| s.at <= self.now);
         let fallback = Segment {
@@ -566,7 +574,7 @@ impl Articulator {
             .and_then(|i| timeline.get(i))
             .copied()
             .unwrap_or(current);
-        (current, previous, timeline.get(index).map(|s| s.at))
+        (current, previous, timeline.get(index).copied())
     }
 
     fn transition_frames(&self, from: Segment, to: Segment, next_at: Option<u64>) -> u64 {
