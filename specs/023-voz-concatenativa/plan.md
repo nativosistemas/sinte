@@ -36,13 +36,13 @@ herramienta MCP, cambios en 3 formatos de archivo.
 
 1. **Formato**: UTAU tal cual ([oto-format](contracts/oto-format.md)); sin conversión a un formato propio.
 2. **Texto**: `encoding_rs` en `sinte-preset`; `sinte-core` recibe alias ya decodificados (`&str`).
-3. **Selección**: tabla de unidades precalculada al cargar; en el audio solo índices (R3). Contexto de sílaba
-   y `vowel_in` viajan en `VoiceFrame` (data-model).
+3. **Selección**: tabla de unidades precalculada al cargar; en el audio solo índices (R3). Las próximas
+   unidades (`UnitCue`) viajan en `VoiceFrame` (data-model).
 4. **Síntesis**: TD-PSOLA con marcas calculadas al cargar (`.frq` o YIN); zona fija a velocidad 1, resto
    estirado; fundido de potencia constante en `overlap` (R5).
-5. **Memoria**: muestras `f32` mono a la frecuencia de salida, `Arc<VoiceBank>` por `rtrb` con cola de retiro
-   (patrón de `SampleSwap`, spec 014).
-6. **Motor dual**: `DualBackend` con fundido de 20 ms; sin banco o con ENGINE = formantes, la salida es
+5. **Memoria**: muestras `f32` mono a su frecuencia original (conversión al leer cada grano),
+   `Arc<VoiceBank>` por `rtrb` con cola de retiro (patrón de `SampleSwap`, spec 014).
+6. **Motor dual**: `DualBackend` (motor predeterminado de `Singer`) con fundido de 20 ms; sin banco o con ENGINE = formantes, la salida es
    idéntica bit a bit a la de la 022 (el `BankBackend` no toca el ruido ni el estado compartido).
 7. **Casts**: las posiciones fraccionarias de lectura (`f64` → índice) usan los mismos `#[allow]` auditados
    de `sampler/voice.rs`, con comprobación de rango antes; nada de indexado sin comprobar.
@@ -133,4 +133,4 @@ automático (Historia 3) → web y MCP (Historias 4 y 5).
 | Desvío | Por qué hace falta | Alternativa más simple descartada |
 |--------|--------------------|-----------------------------------|
 | Dos dependencias nuevas (`encoding_rs`, `zip`) | Shift-JIS en bancos reales; bancos web en `.zip` | Tablas propias de Shift-JIS y descompresor propio: más código sin pruebas de terceros |
-| `VoiceFrame` gana 4 campos | El motor de banco necesita el contexto de la sílaba y la distancia a la vocal | Que el motor rehaga la articulación: duplicaría la 022 |
+| `VoiceFrame` gana 4 campos | El motor de banco necesita las próximas unidades y sus anclas | Que el motor rehaga la articulación: duplicaría la 022 |

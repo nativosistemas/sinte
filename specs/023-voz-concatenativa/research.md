@@ -50,7 +50,6 @@ contexto español:
   dialecto.
 - **Coda**: `(vocal, grupo de coda)` → fragmento VC (`a s`, `a n`).
 - **Final**: `(vocal)` → fragmento de fin (`a-`, `a R`).
-- **Vocal sola**: `(vocal previa | silencio, vocal)` → `a e`, `- a`.
 
 La traducción la hace un **mapa de alias** por esquema (R4) que prueba candidatos en orden, como el
 fonetizador de OpenUtau, y guarda el primero que existe; si ninguno existe, guarda un sustituto (R4) y un
@@ -58,10 +57,12 @@ aviso. En el audio, elegir un fragmento es leer un índice de una tabla de tama�
 texto ni reservas.
 
 El articulador de la spec 022 ya conoce, al planear cada sílaba, la vocal previa, el grupo de ataque, la
-vocal, la coda y los tiempos absolutos. El `VoiceFrame` suma un **contexto de sílaba** y la distancia en
-frames al comienzo de la vocal y al final de la nota (data-model): con eso el motor de banco ubica el
-fragmento como UTAU (el `preutterance` termina justo en el comienzo de la vocal) sin otra comunicación con
-el articulador. El motor de formantes ignora esos campos.
+vocal, la coda y los tiempos absolutos. Emite una **unidad** (`UnitCue`: clave y ancla en frames absolutos)
+por ataque, coda y final, y el `VoiceFrame` lleva las dos próximas (data-model): con eso el motor de banco
+ubica el fragmento como UTAU (el `preutterance` termina justo en el ancla) sin otra comunicación con el
+articulador. El motor de formantes ignora esos campos.
+
+**Vocal sola** (`a e`, `- a`) es un ataque con grupo vacío.
 
 **Motivo**: mantiene el contrato `VoiceBackend` (un motor por detrás de la misma articulación), cumple el
 Principio I y reutiliza el silabeo, el G2P y los tiempos de la 022, que ya están probados.
@@ -121,21 +122,21 @@ una vez por banco.
 
 ## R6 — Memoria y carga
 
-**Decisión**: muestras del banco en `f32` mono a la frecuencia de salida (convertidas al cargar con un
-remuestreador de calidad, el mismo de Sinte Sampler), en un `Arc<VoiceBank>` inmutable que llega al motor por
-una cola `rtrb` y vuelve por la cola de retiro (el patrón del `SampleSwap` de la spec 014). Límites (en
-`constants.rs`): 512 MiB de WAV leídos por banco, 64 MiB por archivo (`MAX_SAMPLE_FILE_BYTES`), 20 000
-alias, 2 048 caracteres por línea de `oto.ini`, 30 s por fragmento. La carga lee archivo por archivo,
-corta en cuanto se pasa un límite y no sigue enlaces fuera de la carpeta.
+**Decisión**: muestras del banco en `f32` mono **a su frecuencia original** (cada fragmento guarda la suya); el
+motor convierte la frecuencia al leer cada grano (lectura interpolada de Hermite, R5). Un `Arc<VoiceBank>`
+inmutable llega al motor por una cola `rtrb` y vuelve por la cola de retiro (el patrón del `SampleSwap` de la
+spec 014). Límites (en `constants.rs`): 512 MiB de WAV leídos por banco, 64 MiB por archivo
+(`MAX_SAMPLE_FILE_BYTES`), 20 000 alias, 2 048 bytes por línea de `oto.ini`, 30 s por fragmento. La carga
+lee archivo por archivo, corta en cuanto se pasa un límite y no sigue enlaces fuera de la carpeta.
 
-Medida con Camila Melodía (99 MB de WAV a 44,1 kHz, 16 bits, mono): ≈ 49 M muestras → ≈ 196 MB en `f32` a
-44,1 kHz, ≈ 213 MB a 48 kHz. Se carga solo lo que referencian los `oto.ini` (los WAV de `en/` se cargan
-igual si el banco los nombra: no se filtra por idioma).
+Medida con Camila Melodía (99 MB de WAV a 44,1 kHz, 16 bits, mono): ≈ 49 M muestras → ≈ 196 MB en `f32`.
+Se cargan solo los WAV que nombra algún `oto.ini`.
 
-**Motivo**: mismo modelo que el sampler (probado, RT-safe); simplicidad sobre streaming desde disco.
+**Motivo**: mismo modelo que el sampler (probado, RT-safe); sin remuestrear al cargar (más rápido y sin
+duplicar memoria); bancos con WAV de frecuencias distintas funcionan igual.
 
-**Alternativas**: leer del disco en el audio → prohibido (Principio I). Cargar solo los alias que usa la
-tabla de unidades → menos memoria; se deja como mejora si hace falta (YAGNI).
+**Alternativas**: remuestrear todo a la salida al cargar → más memoria y tiempo, y otra copia al cambiar de
+frecuencia. Leer del disco en el audio → prohibido (Principio I).
 
 ## R7 — Motor dual y parámetro ENGINE
 

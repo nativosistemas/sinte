@@ -9,7 +9,6 @@ Tipos nuevos y cambios. Identificadores en inglés; textos al usuario en españo
 | Campo | Tipo | Notas |
 |-------|------|-------|
 | `name` | `BankName` (≤ 64 bytes UTF-8, `Copy`) | de `character.txt` o del nombre de la carpeta |
-| `sample_rate` | `SampleRate` | la de salida (las muestras ya están convertidas) |
 | `samples` | `Box<[f32]>` | todas las muestras mono, concatenadas |
 | `fragments` | `Box<[Fragment]>` | ≤ `MAX_BANK_FRAGMENTS` |
 | `marks` | `Box<[u32]>` | marcas de período de todos los fragmentos, concatenadas |
@@ -27,6 +26,7 @@ Tipos nuevos y cambios. Identificadores en inglés; textos al usuario en españo
 | `marks` | `(u32, u32)` | rango en `marks` |
 | `f0_hz` | `f32` | altura media grabada (para el aviso de rango y la elección multitono) |
 | `pitch` | `u8` | índice del tono (bancos multitono, `prefix.map`), 0 si es monotono |
+| `rate_hz` | `u32` | frecuencia de muestreo del WAV de origen |
 
 Invariantes (comprobadas al construir): `fixed ≤ len`, `preutterance ≤ len`, `overlap ≤ preutterance + fixed`,
 marcas crecientes y dentro de `[start, start + len)`, todo finito.
@@ -37,41 +37,48 @@ marcas crecientes y dentro de `[start, start + len)`, todo finito.
 
 | Tabla | Índice | Tamaño |
 |-------|--------|--------|
-| `onset` | `prev (6: silencio, a, e, i, o, u) × cluster (MAX_ONSET_CLUSTERS) × vowel (5)` | `6 × 64 × 5` |
+| `onset` | `prev (7: silencio, a, e, i, o, u, n) × cluster (MAX_ONSET_CLUSTERS) × vowel (5)` → `[u32; 2]` (VC opcional + CV) | `7 × 64 × 5` |
 | `coda` | `vowel (5) × cluster (MAX_CODA_CLUSTERS)` | `5 × 16` |
 | `ending` | `vowel (5)` | `5` |
-| `vowel` | `prev (6) × vowel (5)` | `6 × 5` |
 
 `cluster` es el índice de un grupo de fonemas en `ONSET_CLUSTERS` / `CODA_CLUSTERS` (tablas `const` del
 español: «», «p», «pr», «pl», «b», «br», … ver [alias-maps](contracts/alias-maps.md)). Por tono, una
 `UnitTable` por cada entrada de `prefix.map` (≤ `MAX_BANK_PITCHES`).
 
-### `SyllableContext` (`Copy`, viaja en `VoiceFrame`)
+### `UnitKey` y `UnitCue` (`Copy`)
 
-| Campo | Tipo | Notas |
-|-------|------|-------|
-| `prev_vowel` | `Option<Vowel>` | vocal anterior (sílaba previa o melisma); `None` tras silencio |
-| `onset` | `u8` | índice en `ONSET_CLUSTERS` |
-| `vowel` | `Vowel` | núcleo (la primera vocal si hay sinalefa) |
-| `coda` | `u8` | índice en `CODA_CLUSTERS` |
-| `ends_phrase` | `bool` | sigue un silencio (se usa el fragmento de final) |
+`UnitKey` es el contexto del español que elige el fragmento:
+
+| Variante | Campos | Ejemplo |
+|----------|--------|---------|
+| `Onset` | `prev: Prev` (silencio, vocal o «n»), `cluster: u8`, `vowel: Vowel` | «a» + «s» + «a» → `a sa` / `a s` + `sa` |
+| `Coda` | `vowel`, `cluster` | «a» + «n» → `a n` |
+| `Ending` | `vowel` | `a-`, `a R` |
+
+`UnitCue { key, anchor: u64, id: u32 }`: el frame absoluto en que empieza la vocal (ataque) o la consonante
+(coda), y un número que crece con cada unidad. El articulador las emite al planear cada sílaba, en una lista
+de tamaño fijo (`UNIT_TIMELINE_CAPACITY`), con los fonemas ya realizados por dialecto.
 
 ### Cambios en `VoiceFrame` (spec 022)
 
-Se suman (el motor de formantes los ignora; los valores por defecto reproducen la 022):
+Se suman (el motor de formantes los ignora):
 
 | Campo | Tipo | Notas |
 |-------|------|-------|
-| `syllable` | `Option<SyllableContext>` | `None` = vocal suelta (sin letra) |
-| `vowel_in` | `i64` | frames hasta el comienzo de la vocal de la sílaba (negativo: ya pasó) |
-| `release_in` | `Option<u64>` | frames hasta el Note Off programado, si se conoce |
-| `syllable_id` | `u32` | crece con cada sílaba nueva (para saber cuándo cambiar de fragmento) |
+| `units` | `[Option<UnitCue>; 2]` | las dos próximas unidades cuyo ancla no pasó hace más de un bloque |
+| `now` | `u64` | frame absoluto del comienzo del bloque |
+| `release_at` | `Option<u64>` | frame del Note Off programado, si se conoce |
+| `engine` | `EngineChoice` | `Formant` \| `Bank` (del parámetro ENGINE) |
+
+El motor de banco empieza una unidad cuando `now ≥ ancla − preutterance` (si la unidad llega tarde, en vivo,
+entra salteando el principio del fragmento). Con el mapa `es-vccv`, un ataque tras vocal son dos fragmentos
+(`a s` y `sa`): el VC termina donde empieza el CV.
 
 ### `BankBackend: VoiceBackend`
 
-Estado RT de tamaño fijo: dos «voces de fragmento» (`FragmentPlayer`: fragmento, posición de análisis,
-próxima marca de síntesis, ganancia de fundido) para el fundido en `overlap`, la última sílaba vista y el
-`Arc<VoiceBank>` actual. Recibe bancos por `BankLink` (cola `rtrb` de capacidad `BANK_SWAP_QUEUE`) y devuelve
+Estado RT de tamaño fijo: tres «voces de fragmento» (`FragmentPlayer`: fragmento, posición de análisis,
+próxima marca de síntesis, ganancia de fundido) para el fundido en `overlap` y los pares VC + CV, la última
+unidad empezada y el `Arc<VoiceBank>` actual. Recibe bancos por `BankLink` (cola `rtrb` de capacidad `BANK_SWAP_QUEUE`) y devuelve
 el anterior por la cola de retiro.
 
 ### `DualBackend: VoiceBackend`
@@ -102,6 +109,7 @@ bank_link)` crea el motor dual.
 | `BANK_SWAP_QUEUE` | 2 |
 | `BANK_RETIRE_QUEUE` | 4 |
 | `ENGINE_CROSSFADE_MS` | 20 |
+| `UNIT_TIMELINE_CAPACITY` | 32 |
 | `PSOLA_UNVOICED_HOP_MS` | 5 |
 | `PSOLA_MIN_F0_HZ` / `PSOLA_MAX_F0_HZ` | 60 / 1 200 |
 
