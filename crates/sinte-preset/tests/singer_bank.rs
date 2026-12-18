@@ -148,6 +148,45 @@ fn sings_in_tune_with_the_bank() {
 }
 
 #[test]
+fn a_new_phrase_does_not_replay_the_previous_vowel() {
+    // Dos palabras separadas por un silencio: antes del ataque de la segunda (mientras sube el
+    // nivel) no debe volver a sonar la vocal de la primera (ronda de escucha 1 con banco). Sin
+    // finales («a-»), como Camila: la última vocal queda sostenida en su reproductor.
+    let dir = tempfile::tempdir().unwrap();
+    write_synthetic_bank(dir.path()).unwrap();
+    let oto = std::fs::read_to_string(dir.path().join("oto.ini")).unwrap();
+    let is_ending = |line: &str| {
+        line.split_once('=')
+            .and_then(|(_, rest)| rest.split(',').next())
+            .is_some_and(|alias| alias.ends_with('-'))
+    };
+    let kept: String = oto
+        .lines()
+        .filter(|l| !is_ending(l))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(kept.len() < oto.len());
+    std::fs::write(dir.path().join("oto.ini"), kept).unwrap();
+    let bank = load_bank(dir.path(), None, "test").unwrap().bank;
+    let x = sing(
+        Some(bank),
+        1.0,
+        "ma ma",
+        &[(57, 0.3, 0.5), (57, 1.6, 0.5)],
+        2.4,
+        128,
+    );
+    let at = |t: f64| (t * 48_000.0) as usize;
+    let word = rms(&x[at(0.4)..at(0.7)]);
+    let before = rms(&x[at(1.42)..at(1.52)]);
+    assert!(word > 0.01, "{word}");
+    assert!(
+        before < word * 0.05,
+        "antes del ataque: {before} (palabra {word})"
+    );
+}
+
+#[test]
 fn bank_render_is_deterministic_and_block_independent() {
     let bank = synthetic();
     let notes = [(57, 0.3, 0.4), (59, 0.7, 0.4), (60, 1.1, 0.6)];

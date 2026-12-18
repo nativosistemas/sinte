@@ -416,3 +416,8 @@ pub const BANK_TARGET_RMS: f32 = 0.35;
 pub const BANK_ACTIVE_THRESHOLD: f32 = 0.001;
 /// Ganancia máxima (y su inversa, la mínima) de la normalización de un banco.
 pub const BANK_MAX_GAIN: f32 = 16.0;
+/// Nivel de la envolvente por debajo del cual la voz con banco se considera apagada (−80 dB).
+pub const BANK_SILENT_LEVEL: f32 = 0.0001;
+/// Nivel por debajo del cual un ataque tras silencio empieza una frase nueva con banco y corta
+/// lo que quedaba de la anterior (−26 dB; en legato el nivel está muy por encima).
+pub const BANK_PHRASE_LEVEL: f32 = 0.05;

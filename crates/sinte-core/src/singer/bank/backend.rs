@@ -6,8 +6,11 @@
 
 use super::link::BankLink;
 use super::psola::FragmentPlayer;
+use super::units::{Prev, UnitKey};
 use super::{Fragment, VoiceBank};
-use crate::constants::{BANK_AIM_HORIZON_MS, SINGER_CONTROL_FRAMES};
+use crate::constants::{
+    BANK_AIM_HORIZON_MS, BANK_PHRASE_LEVEL, BANK_SILENT_LEVEL, SINGER_CONTROL_FRAMES,
+};
 use crate::frame::SampleRate;
 use crate::singer::backend::{VoiceBackend, VoiceFrame};
 use std::sync::Arc;
@@ -114,6 +117,20 @@ impl BankBackend {
                 continue;
             }
             self.last_unit = cue.id;
+            if matches!(
+                cue.key,
+                UnitKey::Onset {
+                    prev: Prev::Silence,
+                    ..
+                }
+            ) && self.level <= BANK_PHRASE_LEVEL
+            {
+                // Frase nueva después de un silencio: lo que quedaba de la anterior no suena
+                // mientras sube el nivel del ataque (se oía la vocal anterior antes de la palabra).
+                for p in &mut self.players {
+                    p.stop();
+                }
+            }
             let [lead, main] = bank.fragments_for(pitch, cue.key);
             let Some(main) = main.copied() else {
                 continue;
@@ -273,6 +290,13 @@ impl VoiceBackend for BankBackend {
             *y = if y.is_finite() { *y * self.level } else { 0.0 };
         }
         self.level = target;
+        if target <= BANK_SILENT_LEVEL {
+            // La voz se apagó: lo que quedaba sonando no vuelve cuando sube el nivel del
+            // próximo ataque (se oía la vocal anterior antes de la palabra nueva).
+            for p in &mut self.players {
+                p.stop();
+            }
+        }
     }
 }
 
