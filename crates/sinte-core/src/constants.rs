@@ -409,3 +409,10 @@ pub const PSOLA_HOLD_MS: f32 = 80.0;
 /// Distancia máxima a la que el banco mira el próximo fragmento o el Note Off para estirar
 /// la vocal. Menor que `SINGER_LOOKAHEAD_MS`: así el render no depende del tamaño de bloque.
 pub const BANK_AIM_HORIZON_MS: u32 = 400;
+/// RMS al que se lleva la parte con sonido de un banco al cargarlo: así canta tan fuerte como
+/// el motor de formantes, sea cual sea el nivel de grabación.
+pub const BANK_TARGET_RMS: f32 = 0.35;
+/// Umbral de «con sonido» al medir el RMS de un banco (−60 dBFS).
+pub const BANK_ACTIVE_THRESHOLD: f32 = 0.001;
+/// Ganancia máxima (y su inversa, la mínima) de la normalización de un banco.
+pub const BANK_MAX_GAIN: f32 = 16.0;

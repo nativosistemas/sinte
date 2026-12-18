@@ -21,11 +21,11 @@ TDD: cada tarea de código empieza por su test.
 - [ ] T008 [US1] `singer/bank/psola.rs`: `FragmentPlayer` (TD-PSOLA, zona fija, estiramiento, sostén, lectura de Hermite); afinación ±10 cents y duración
 - [ ] T009 [US1] `singer/bank/backend.rs` + `link.rs`: `BankBackend` (3 reproductores, fundidos en overlap, VC + CV) y cola de bancos con retiro
 - [ ] T010 [US1] `singer/bank/dual.rs` + parámetro ENGINE (24.º) + `Singer` con `DualBackend`; sin banco, salida idéntica a la 022 (test bit a bit)
-- [ ] T011 [P] [US1] `sinte-preset/src/singer/bank/`: texto (BOM, UTF-8, Shift-JIS, UTF-16), `oto.ini`, `.frq`, `prefix.map`, WAV, rutas confinadas, límites; `load_bank` + `BankReport`; proptest con bancos aleatorios
-- [ ] T012 [US1] Banco sintético para tests (`synthetic.rs`, generado con formantes, ES VCCV mínimo)
-- [ ] T013 [US1] Tests de integración `tests/singer_bank.rs`: afinación, determinismo, bloques, avisos, compatibilidad 022
-- [ ] T014 [US1] Partitura v2 (`bank`, `engine`, `scheme`) y proyecto (`bank` por pista VOZ); estudio: banco por ranura (`take_bank_sender`, `set_bank_immediate`) y render
-- [ ] T015 [US1] CLI: `render --bank/--engine/--scheme`, `banco info`; e2e con el banco sintético
+- [x] T011 [P] [US1] `sinte-preset/src/singer/bank/`: texto (BOM, UTF-8, Shift-JIS, UTF-16), `oto.ini`, `.frq`, `prefix.map`, WAV, rutas confinadas, límites; `load_bank` + `BankReport`; proptest con bancos aleatorios
+- [x] T012 [US1] Banco sintético para tests (`synthetic.rs`, generado con formantes, ES VCCV mínimo)
+- [x] T013 [US1] Tests de integración `tests/singer_bank.rs`: afinación, determinismo, bloques, avisos, compatibilidad 022
+- [x] T014 [US1] Partitura v2 (`bank`, `engine`, `scheme`) y proyecto (`bank` por pista VOZ); estudio: banco por ranura (`take_bank_sender`, `set_bank_immediate`) y render
+- [x] T015 [US1] CLI: `render --bank/--engine/--scheme`, `banco info`; e2e con el banco sintético
 - [ ] T016 [US1] `make voz-escucha BANCO=…` y ronda de escucha con Camila (resultado del autor)
 
 ## Phase 4: US2 — Motor y banco en el programa (P1)

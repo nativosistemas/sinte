@@ -110,6 +110,9 @@ pub fn read_score(path: &Path) -> Result<(Score, Vec<String>), RenderError> {
     Ok((decoded.score, decoded.warnings))
 }
 
+/// Avisos del banco que muestra `render` (el resto, `banco info`).
+const MAX_RENDER_BANK_WARNINGS: usize = 3;
+
 /// Render validado.
 #[derive(Debug, Clone)]
 pub struct SingerRenderRequest {
@@ -148,7 +151,17 @@ impl SingerRenderRequest {
         }
         apply_bank_args(&mut preset, &args.bank);
         let bank = load_preset_bank(&preset)?.map(|(bank, report)| {
-            warnings.extend(bank_warnings(&report));
+            // Del banco, solo los primeros avisos: el informe completo es `banco info`.
+            let all = bank_warnings(&report);
+            if all.len() > MAX_RENDER_BANK_WARNINGS {
+                let more = all.len() - MAX_RENDER_BANK_WARNINGS;
+                warnings.extend(all.into_iter().take(MAX_RENDER_BANK_WARNINGS));
+                warnings.push(format!(
+                    "y {more} avisos más del banco (sinte-voz banco info los muestra)"
+                ));
+            } else {
+                warnings.extend(all);
+            }
             tracing::info!(
                 event = "render_bank",
                 bank = %report.name,

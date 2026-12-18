@@ -1,7 +1,7 @@
 # Gates locales equivalentes a CI. `make ci` debe pasar antes de abrir un PR.
 CARGO ?= cargo
 
-.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke voz-run voz-render voz-smoke voz-escucha windows package web mcp
+.PHONY: fmt fmt-check lint test cov deny audit bench ci run render smoke plugin plugin-install clean drums-run drums-render drums-smoke sampler-run sampler-render sampler-smoke studio-run studio-smoke voz-run voz-render voz-smoke voz-escucha voz-escucha-banco windows package web mcp
 
 fmt:
 	$(CARGO) fmt --all
@@ -73,6 +73,12 @@ voz-smoke:
 voz-escucha:
 	$(CARGO) build --release -p sinte-app --bin sinte-voz
 	scripts/voz-escucha.sh target/release/sinte-voz target/escucha
+
+# WAV de la prueba de escucha con un banco de voz (spec 023, SC-2301): make voz-escucha-banco BANCO=…
+voz-escucha-banco:
+	@test -n "$(BANCO)" || { echo "uso: make voz-escucha-banco BANCO=<carpeta del banco>"; exit 2; }
+	$(CARGO) build --release -p sinte-app --bin sinte-voz
+	scripts/voz-escucha-banco.sh "$(BANCO)" target/release/sinte-voz target/escucha-banco
 
 # Estudio (spec 010).
 studio-run:

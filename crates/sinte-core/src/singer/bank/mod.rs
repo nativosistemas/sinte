@@ -19,7 +19,9 @@ pub use link::{BankLink, BankSender, bank_link};
 pub use maps::{AliasScheme, detect_scheme};
 pub use units::{Prev, UnitCue, UnitKey, Vowel};
 
-use crate::constants::{MAX_BANK_FRAGMENTS, MAX_BANK_PITCHES};
+use crate::constants::{
+    BANK_ACTIVE_THRESHOLD, BANK_MAX_GAIN, BANK_TARGET_RMS, MAX_BANK_FRAGMENTS, MAX_BANK_PITCHES,
+};
 use std::collections::HashMap;
 use std::fmt;
 use units::{CODA_CLUSTERS, ONSET_CLUSTERS};
@@ -167,6 +169,30 @@ pub struct VoiceBank {
     report: UnitReport,
 }
 
+/// Lleva la parte con sonido del banco a `BANK_TARGET_RMS` (no-RT, al cargar).
+fn normalized(mut samples: Vec<f32>) -> Vec<f32> {
+    let (mut sum, mut count) = (0.0f64, 0.0f64);
+    for x in &samples {
+        if x.abs() > BANK_ACTIVE_THRESHOLD {
+            sum += f64::from(*x) * f64::from(*x);
+            count += 1.0;
+        }
+    }
+    if count < 1.0 {
+        return samples;
+    }
+    let rms = (sum / count).sqrt();
+    let wanted = f64::from(BANK_TARGET_RMS) / rms;
+    let limit = f64::from(BANK_MAX_GAIN);
+    // Ganancia acotada a [1/16, 16]: exacta en `f32`.
+    #[allow(clippy::cast_possible_truncation)]
+    let gain = wanted.clamp(1.0 / limit, limit) as f32;
+    for x in &mut samples {
+        *x *= gain;
+    }
+    samples
+}
+
 fn valid(spec: &FragmentSpec, samples: usize) -> bool {
     let end = u64::from(spec.start) + u64::from(spec.len);
     spec.len > 0
@@ -255,7 +281,7 @@ impl VoiceBank {
             name: parts.name,
             scheme,
             pitches: parts.pitches.into_boxed_slice(),
-            samples: parts.samples.into_boxed_slice(),
+            samples: normalized(parts.samples).into_boxed_slice(),
             fragments: fragments.into_boxed_slice(),
             marks: marks.into_boxed_slice(),
             tables,
