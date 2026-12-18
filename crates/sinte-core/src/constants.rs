@@ -325,16 +325,25 @@ pub const MIN_VOWEL_MS: f32 = 30.0;
 pub const GLIDE_MS: f32 = 40.0;
 /// Transición entre dos vocales, en milisegundos.
 pub const TRANSITION_VV_MS: f32 = 60.0;
-/// Transición de una consonante a una vocal, en milisegundos.
-pub const TRANSITION_CV_MS: f32 = 40.0;
+/// Transición de los formantes de una consonante a una vocal, en milisegundos (calibración de
+/// la prueba de escucha: el recorrido desde el locus es lo que distingue p/t/k y b/d/g).
+pub const TRANSITION_CV_MS: f32 = 55.0;
 /// Transición de una vocal a una consonante, en milisegundos.
 pub const TRANSITION_VC_MS: f32 = 30.0;
+/// Rampa del nivel (voz y ruido) al pasar de un fonema a otro, en milisegundos: más corta que
+/// la de los formantes, para que la voz entre de golpe tras una explosión.
+pub const SINGER_LEVEL_RAMP_MS: f32 = 6.0;
+/// Tramo final de una vocal en que los formantes ya van hacia la consonante siguiente, en
+/// milisegundos (transición VC antes de la oclusión).
+pub const ANTICIPATION_MS: f32 = 45.0;
+/// Cuánto se acercan los formantes de la vocal al locus de la consonante siguiente (0..1).
+pub const ANTICIPATION_DEPTH: f32 = 0.75;
 /// Golpes de la vibrante múltiple /r/.
 pub const TRILL_TAPS: usize = 3;
 /// Duración de cada golpe de la vibrante, en milisegundos.
-pub const TAP_MS: f32 = 25.0;
+pub const TAP_MS: f32 = 20.0;
 /// Vocal neutra entre los golpes de la vibrante múltiple, en milisegundos.
-pub const TRILL_GAP_MS: f32 = 30.0;
+pub const TRILL_GAP_MS: f32 = 25.0;
 /// Resonadores de la cascada de formantes.
 pub const FORMANT_COUNT: usize = 5;
 /// Frecuencia fundamental mínima de la voz, en Hz.

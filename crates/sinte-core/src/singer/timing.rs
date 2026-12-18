@@ -183,7 +183,7 @@ mod tests {
         let p = parts(Phone::T);
         assert_eq!(p.as_slice().len(), 2);
         assert_eq!(p.as_slice()[0].0, PhonePart::Closure);
-        assert!((p.total_ms() - 50.0).abs() < 1e-3);
+        assert!((p.total_ms() - 55.0).abs() < 1e-3);
     }
 
     #[test]
@@ -195,30 +195,30 @@ mod tests {
             .filter(|(part, _)| *part == PhonePart::Closure)
             .count();
         assert_eq!(taps, TRILL_TAPS);
-        assert!((p.total_ms() - 135.0).abs() < 1e-3);
+        assert!((p.total_ms() - 110.0).abs() < 1e-3);
     }
 
     #[test]
     fn consonants_fill_the_window_in_order() {
         let mut plan = Plan::default();
-        // «s» (100 ms) + «t» (40 + 10 ms) en 150 ms nominales a 48 kHz = 7200 frames.
-        place(&[Phone::S, Phone::T], 1000, 8200, &mut plan);
+        // «s» (100 ms) + «t» (40 + 15 ms) en 155 ms nominales a 48 kHz = 7440 frames.
+        place(&[Phone::S, Phone::T], 1000, 8440, &mut plan);
         let s = plan.as_slice();
         assert_eq!(s.len(), 3);
         assert_eq!(s[0].at, 1000);
-        assert_eq!((s[1].at, s[1].part), (1000 + 4800, PhonePart::Closure));
-        assert_eq!(
-            (s[2].at, s[2].part),
-            (1000 + 4800 + 1920, PhonePart::Release)
-        );
+        // Las fracciones de ms se redondean hacia abajo: ±1 frame.
+        assert_eq!(s[1].part, PhonePart::Closure);
+        assert!(s[1].at.abs_diff(1000 + 4800) <= 1, "{}", s[1].at);
+        assert_eq!(s[2].part, PhonePart::Release);
+        assert!(s[2].at.abs_diff(1000 + 4800 + 1920) <= 1, "{}", s[2].at);
     }
 
     #[test]
     fn a_short_window_compresses_in_proportion() {
         let mut plan = Plan::default();
-        place(&[Phone::S, Phone::T], 0, 3600, &mut plan);
+        place(&[Phone::S, Phone::T], 0, 3720, &mut plan);
         let s = plan.as_slice();
-        assert_eq!(s[1].at, 2400);
+        assert!(s[1].at.abs_diff(2400) <= 1, "{}", s[1].at);
     }
 
     #[test]

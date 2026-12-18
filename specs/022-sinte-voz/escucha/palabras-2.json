@@ -1,0 +1,313 @@
+{
+  "format": "sinte-voz-score",
+  "version": 1,
+  "name": "Escucha - palabras, ronda 2",
+  "tempo": 90,
+  "sound": {
+    "preset": "Init"
+  },
+  "dialect": "rioplatense",
+  "lyric": "goma gota mono ruta fila mapa rama toro techo copa sapo vaso nido kilo jugo bote foca lata pino cuna muro niño tapa lobo pato cama pera dama llave mudo",
+  "notes": [
+    {
+      "note": 57,
+      "start": 0.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 0.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 2.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 3.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 5.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 5.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 7.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 8.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 10.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 10.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 12.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 13.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 15.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 15.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 17.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 18.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 20.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 20.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 22.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 23.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 25.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 25.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 27.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 28.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 30.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 30.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 32.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 33.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 35.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 35.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 37.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 38.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 40.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 40.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 42.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 43.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 45.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 45.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 47.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 48.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 50.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 50.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 52.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 53.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 55.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 55.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 57.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 58.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 60.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 60.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 62.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 63.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 65.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 65.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 67.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 68.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 70.0,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 70.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 72.5,
+      "length": 0.5
+    },
+    {
+      "note": 57,
+      "start": 73.0,
+      "length": 0.5
+    }
+  ]
+}

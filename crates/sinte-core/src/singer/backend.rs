@@ -13,8 +13,15 @@ pub struct VoiceFrame {
     pub from: (Phone, PhonePart),
     /// Fonema y parte hacia la que se va.
     pub to: (Phone, PhonePart),
-    /// Avance de la transición de `from` a `to` (0..=1).
+    /// Avance de la transición de los formantes de `from` a `to` (0..=1).
     pub blend: f32,
+    /// Avance de la transición del nivel (voz y ruido) de `from` a `to` (0..=1). Va más rápido
+    /// que `blend`: tras una explosión la voz entra de golpe y los formantes siguen moviéndose.
+    pub level_blend: f32,
+    /// Fonema y parte que siguen a `to` (para anticipar la transición hacia una consonante).
+    pub next: (Phone, PhonePart),
+    /// Cuánto se acercan ya los formantes a los de `next` (0..=1; 0 = nada).
+    pub anticipation: f32,
     /// Frecuencia fundamental en Hz, con portamento y vibrato.
     pub f0_hz: f64,
     /// Nivel: envolvente × velocidad (0..=1).
@@ -33,6 +40,9 @@ impl VoiceFrame {
         from: (Phone::A, PhonePart::Steady),
         to: (Phone::A, PhonePart::Steady),
         blend: 1.0,
+        level_blend: 1.0,
+        next: (Phone::A, PhonePart::Steady),
+        anticipation: 0.0,
         f0_hz: 220.0,
         level: 0.0,
         breath: 0.0,

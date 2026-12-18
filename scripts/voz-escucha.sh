@@ -3,7 +3,8 @@
 #
 # Uso: scripts/voz-escucha.sh [BINARIO_SINTE_VOZ] [DIR_DE_SALIDA]
 #
-# Deja vocales.wav, palabras.wav y cielito.wav en DIR_DE_SALIDA (por defecto target/escucha).
+# Deja un WAV por partitura de specs/022-sinte-voz/escucha (vocales, palabras de cada ronda y
+# cielito) en DIR_DE_SALIDA (por defecto target/escucha).
 # Escúchalos sin mirar los .json y anota lo que oyes en specs/022-sinte-voz/escucha/resultados.md.
 set -euo pipefail
 
@@ -16,6 +17,7 @@ if [ ! -x "$bin" ]; then
   exit 1
 fi
 mkdir -p "$out"
-for name in vocales palabras cielito; do
-  "$bin" --log-level warn render --force "$src/$name.json" "$out/$name.wav"
+for score in "$src"/*.json; do
+  name="$(basename "$score" .json)"
+  "$bin" --log-level warn render --force "$score" "$out/$name.wav"
 done
