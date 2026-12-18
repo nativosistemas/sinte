@@ -333,6 +333,12 @@ pub struct FormantTarget {
     pub fric_bw: [f32; 2],
     /// Parte de ruido sin filtrar por las resonancias (paso alto), 0..1.
     pub fric_hp: f32,
+    /// Antiformante (cero) de las nasales y de /l/: frecuencia en Hz.
+    pub zero_hz: f32,
+    /// Ancho de banda del antiformante, en Hz.
+    pub zero_bw: f32,
+    /// Profundidad del antiformante (0 = ninguno, 1 = muesca completa).
+    pub zero_depth: f32,
 }
 
 /// F4 de todos los fonemas, en Hz (Klatt, 1980).
@@ -379,6 +385,9 @@ const fn voiced(f: [f32; 3], bw: [f32; FORMANT_COUNT], level: f32) -> FormantTar
         fric_hz: [3000.0, 5000.0],
         fric_bw: [1000.0, 2000.0],
         fric_hp: 0.0,
+        zero_hz: 1500.0,
+        zero_bw: 200.0,
+        zero_depth: 0.0,
     }
 }
 
@@ -391,11 +400,24 @@ const fn noise(f: [f32; 3], level: f32, hz: [f32; 2], bw: [f32; 2], hp: f32) -> 
         fric_hz: hz,
         fric_bw: bw,
         fric_hp: hp,
+        zero_hz: 1500.0,
+        zero_bw: 200.0,
+        zero_depth: 0.0,
     }
 }
 
 const fn with_voicing(t: FormantTarget, voicing: f32) -> FormantTarget {
     FormantTarget { voicing, ..t }
+}
+
+/// Agrega un antiformante (cero) a `t`.
+const fn with_zero(t: FormantTarget, hz: f32, bw: f32, depth: f32) -> FormantTarget {
+    FormantTarget {
+        zero_hz: hz,
+        zero_bw: bw,
+        zero_depth: depth,
+        ..t
+    }
 }
 
 const fn silent(f: [f32; 3]) -> FormantTarget {
@@ -454,6 +476,44 @@ const fn stop_target(phone: Phone, part: PhonePart) -> FormantTarget {
     }
 }
 
+/// Nasales y /l/: murmullo con su antiformante (cero), que apaga una banda según el lugar.
+const fn sonorant_target(phone: Phone) -> FormantTarget {
+    use Phone as P;
+    match phone {
+        P::M => with_zero(
+            voiced([250.0, 1000.0, 2200.0], NASAL_BW, NASAL_LEVEL),
+            1100.0,
+            250.0,
+            0.9,
+        ),
+        P::N => with_zero(
+            voiced([250.0, 1500.0, 2600.0], NASAL_BW, NASAL_LEVEL),
+            1900.0,
+            300.0,
+            0.9,
+        ),
+        P::Ny => with_zero(
+            voiced([250.0, 2000.0, 2800.0], NASAL_BW, NASAL_LEVEL),
+            2600.0,
+            350.0,
+            0.9,
+        ),
+        P::Ng => with_zero(
+            voiced([250.0, 2000.0, 2250.0], NASAL_BW, NASAL_LEVEL),
+            3000.0,
+            400.0,
+            0.9,
+        ),
+        // /l/ (la única otra que llega aquí).
+        _ => with_zero(
+            voiced([360.0, 1600.0, 2800.0], LATERAL_BW, 0.7),
+            2200.0,
+            300.0,
+            0.7,
+        ),
+    }
+}
+
 /// Objetivo acústico de `phone` (ya realizado según el dialecto) en su parte `part`.
 pub const fn formant_target(phone: Phone, part: PhonePart) -> FormantTarget {
     use Phone as P;
@@ -498,11 +558,7 @@ pub const fn formant_target(phone: Phone, part: PhonePart) -> FormantTarget {
             fric_bw: [1500.0, 2000.0],
             ..voiced([300.0, 2200.0, 2900.0], VOWEL_BW, 0.7)
         },
-        (P::M, _) => voiced([250.0, 1000.0, 2200.0], NASAL_BW, NASAL_LEVEL),
-        (P::N, _) => voiced([250.0, 1500.0, 2600.0], NASAL_BW, NASAL_LEVEL),
-        (P::Ny, _) => voiced([250.0, 2000.0, 2800.0], NASAL_BW, NASAL_LEVEL),
-        (P::Ng, _) => voiced([250.0, 2000.0, 2250.0], NASAL_BW, NASAL_LEVEL),
-        (P::L, _) => voiced([360.0, 1600.0, 2800.0], LATERAL_BW, 0.7),
+        (P::M | P::N | P::Ny | P::Ng | P::L, _) => sonorant_target(phone),
         (P::Tap | P::Trill, Part::Closure) => voiced([350.0, 1500.0, 2400.0], VOWEL_BW, 0.3),
         (P::Tap | P::Trill, _) => voiced([450.0, 1400.0, 2300.0], VOWEL_BW, 0.75),
     }

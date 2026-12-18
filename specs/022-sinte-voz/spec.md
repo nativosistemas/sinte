@@ -302,6 +302,7 @@ y nunca escriben fuera de la carpeta de trabajo.
 - **SC-2204**: Inteligibilidad (prueba de escucha manual, documentada en `quickstart.md`): una persona que
   habla español (el autor del proyecto) identifica al menos el 90 % de las vocales aisladas y al menos el 70 % de las palabras de
   una lista de 30 palabras cantadas en una sola nota.
+  *Resultado (2026-12-17): vocales 5/5 ✅, palabras 13/30 ❌ en la mejor ronda — ver `escucha/resultados.md`; la inteligibilidad de palabras queda para la spec 023.*
 - **SC-2205**: Determinismo: con la misma partitura, preset y frecuencia de muestreo, dos renders son
   idénticos bit a bit, y el render en bloques de cualquier tamaño es igual al render de una vez.
 - **SC-2206**: Propiedad: salida finita y en `[-1, 1]` para cualquier combinación de parámetros, letras y

@@ -118,43 +118,66 @@ Decisión: nivel en 20 ms (`SINGER_LEVEL_RAMP_MS`), formantes CV en 40 ms y **si
 | la ganadora de la comparación 2 | — |
 | más: /l/ clara (F2 1600 Hz, −1,5 dB), nasales con F2–F3 presentes, barra sonora de /b d g/ más baja (−20 dB), explosión de /k/ más aguda (2,3–3,1 kHz) y más larga (30 ms) | **la mejor** |
 
-## Ronda 3 — palabras nuevas (`palabras-3.wav`)
+## Ronda 3 — 2026-12-17, versión `07d4690` (`palabras-3.wav`)
 
-30 palabras que no aparecieron en ninguna ronda ni comparación anterior.
+### Palabras: 13 de 30 (43 %) — no aprobado (ronda 1: 9 de 30)
 
-Fecha: · Versión (commit): · Auriculares o parlantes:
+| # | Cantada | Oída | ¿Acierto? |
+|---|---------|------|-----------|
+| 1 | mina | vida | no |
+| 2 | saco | saco | sí |
+| 3 | bola | boda | no |
+| 4 | seda | seda | sí |
+| 5 | sala | sala | sí |
+| 6 | lima | diva | no |
+| 7 | cena | cena | sí |
+| 8 | jefe | jefe | sí |
+| 9 | foto | foto | sí |
+| 10 | rosa | rosa | sí |
+| 11 | nudo | ludo | no |
+| 12 | cubo | jugo | no |
+| 13 | pala | pala | sí |
+| 14 | coma | yoga | no |
+| 15 | hilo | ruido | no |
+| 16 | pomo | codo | no |
+| 17 | rata | rata | sí |
+| 18 | sopa | sopa | sí |
+| 19 | vino | ruido | no |
+| 20 | tela | tela | sí |
+| 21 | nata | plata | no |
+| 22 | ropa | ropa | sí |
+| 23 | yema | ? | no |
+| 24 | burro | burro | sí |
+| 25 | gallo | dado | no |
+| 26 | fino | ruido | no |
+| 27 | lago | coca | no |
+| 28 | hoja | duda | no |
+| 29 | duna | plata | no |
+| 30 | taza | (sin respuesta) | no |
 
-| # | Lo que oí | ¿Acierto? |
-|---|-----------|-----------|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
-| 7 | | |
-| 8 | | |
-| 9 | | |
-| 10 | | |
-| 11 | | |
-| 12 | | |
-| 13 | | |
-| 14 | | |
-| 15 | | |
-| 16 | | |
-| 17 | | |
-| 18 | | |
-| 19 | | |
-| 20 | | |
-| 21 | | |
-| 22 | | |
-| 23 | | |
-| 24 | | |
-| 25 | | |
-| 26 | | |
-| 27 | | |
-| 28 | | |
-| 29 | | |
-| 30 | | |
+### Qué se confundió
 
-Aciertos: __ / 30
+- **Fricativas y oclusivas sordas, bien**: s, f, j, rr, p, t casi siempre se reconocen.
+- **Nasales /m n/**: mina → vida, nudo → ludo, coma → yoga, pomo → codo, nata → plata, vino y
+  fino → ruido.
+- **/l/**: bola → boda, lima → diva, hilo → ruido, gallo → dado.
+- **/b d g/ entre vocales** (aproximantes): cubo → jugo, lago → coca.
+- La palabra 30 (taza) quedó sin respuesta.
+
+### Siguiente ajuste
+
+Antiformante (muesca) para las nasales y /l/ (`zero_hz`, `zero_bw`, `zero_depth` en
+`FormantTarget`): m 1100 Hz, n 1900 Hz, ñ 2600 Hz, ŋ 3000 Hz, l 2200 Hz.
+
+### Comparación 4 — mina, nudo, coma, lima, hilo, vino, gallo, pomo
+
+Con y sin antiformante: «es poca la diferencia». Se deja el antiformante (es la acústica correcta
+de nasales y laterales y no empeora), pero no alcanza para el 70 %.
+
+## Conclusión
+
+SC-2204 **no se cumple** con el motor de formantes: vocales 5/5, palabras 13/30 (43 %) en la
+mejor ronda. Las fricativas y las oclusivas sordas se reconocen; las nasales, /l/ y las
+aproximantes /β ð ɣ/ no, y los ajustes de parámetros ya dan mejoras pequeñas. La inteligibilidad
+de las palabras pasa al motor concatenativo de la spec 023 (grabaciones reales), que usa el mismo
+`VoiceBackend`.
