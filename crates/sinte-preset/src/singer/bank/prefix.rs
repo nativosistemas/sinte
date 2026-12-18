@@ -122,6 +122,6 @@ mod tests {
         assert_eq!(v.len(), 2);
         assert_eq!(split("ka_H", &v), (1, "ka"));
         assert_eq!(split("ka_L", &v), (0, "ka"));
-        assert!(parse("C4\t\t\nD4\t\t\n").is_empty());
+        assert_eq!(parse("C4\t\t\nD4\t\t\n"), Vec::new());
     }
 }

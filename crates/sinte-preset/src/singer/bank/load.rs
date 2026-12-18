@@ -412,7 +412,7 @@ fn read_one(
     let mono: Vec<f32> = (0..frames)
         .map(|i| {
             let f = buffer.frame(i);
-            (f.l + f.r) * 0.5
+            f32::midpoint(f.l, f.r)
         })
         .collect();
     let rate = buffer.sample_rate_hz();
