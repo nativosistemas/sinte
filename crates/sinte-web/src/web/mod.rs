@@ -11,3 +11,4 @@ pub mod sampler;
 mod start;
 mod storage;
 pub mod studio;
+pub mod voz;

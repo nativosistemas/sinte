@@ -105,7 +105,7 @@ windows:
 	scripts/build-windows.sh
 
 # Sinte en el navegador (specs 015 a 018): sitio estático en target/web, con una carpeta
-# por programa (osc/, drums/, sampler/, studio/).
+# por programa (osc/, drums/, sampler/, studio/, voz/; spec 024).
 # Requiere el target wasm32-unknown-unknown y wasm-bindgen-cli (ver scripts/build-web.sh).
 web:
 	scripts/build-web.sh target/web

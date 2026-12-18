@@ -10,7 +10,7 @@ Cinco programas de música escritos en Rust, más un plugin para DAW:
 | **Sinte Voz** | `sinte-voz` | Voz cantada: escribe una letra en español y cántala sobre una melodía, por síntesis de formantes |
 | **Sinte Studio** | `sinte-studio` | Estudio: toca en vivo pistas de Sinte, Sinte Drums, Sinte Sampler y Sinte Voz, grábalas y exporta a WAV |
 | **Plugins** | `Sinte.clap`, `Sinte.vst3` | «Sinte», «Sinte Drums» y «Sinte Sampler» dentro de un DAW |
-| **Sinte web** | `sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web` | Sinte Osc, Drums, Sampler y Studio en el navegador, con WebAssembly ([ver abajo](#sinte-en-el-navegador)) |
+| **Sinte web** | `sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`, `sinte-voz-web` | Sinte Osc, Drums, Sampler, Studio y Voz en el navegador, con WebAssembly ([ver abajo](#sinte-en-el-navegador)) |
 
 ## Descargar
 
@@ -290,8 +290,8 @@ DLL de la cadena de compilación. Los binarios oficiales de cada release se comp
 
 ## Sinte en el navegador
 
-Sinte Osc (spec 015), Sinte Drums (spec 016), Sinte Sampler (spec 017) y Sinte Studio (spec 018)
-también corren en el navegador con WebAssembly, sin instalar nada: el mismo panel, el teclado de la
+Sinte Osc (spec 015), Sinte Drums (spec 016), Sinte Sampler (spec 017), Sinte Studio (spec 018) y
+Sinte Voz (spec 024) también corren en el navegador con WebAssembly, sin instalar nada: el mismo panel, el teclado de la
 computadora, MIDI si el navegador lo permite, presets o kits propios y proyectos del estudio.
 
 **Probarlo sin compilar**: el sitio se publica en GitHub Pages en cada push a `main` (spec 019), en
@@ -308,14 +308,14 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked   # la versión de was
 Construir y abrir:
 
 ```bash
-make web                                   # sitio estático en target/web: portada, osc/, drums/, sampler/ y studio/
+make web                                   # sitio estático en target/web: portada, osc/, drums/, sampler/, studio/ y voz/
 python3 -m http.server -d target/web 8080  # cualquier servidor estático vale
 ```
 
 Abre <http://localhost:8080>, elige un programa y pulsa **Empezar** (los navegadores solo dejan sonar
 audio después de un clic). No funciona abriendo los `index.html` como archivo (`file://`). El CI publica
 en cada PR el sitio entero como artefacto `sinte-web` y cada programa por separado (`sinte-osc-web`,
-`sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`).
+`sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`, `sinte-voz-web`).
 
 - **Navegadores**: Chrome, Edge, Firefox y Safari de escritorio actuales (hacen falta WebAssembly,
   WebGL y Web Audio).
@@ -323,7 +323,7 @@ en cada PR el sitio entero como artefacto `sinte-web` y cada programa por separa
   entradas tocan el programa y se pueden conectar o desconectar sin recargar. No se pide acceso a SysEx.
 - **Presets y kits**: los de fábrica, más los tuyos, que se guardan en el almacenamiento del navegador
   (`localStorage`, claves `sinte-osc/presets/<nombre>`, `sinte-drums/kits/<nombre>`,
-  `sinte-sampler/presets/<nombre>` y, para los proyectos del estudio, `sinte-studio/projects/<nombre>`).
+  `sinte-sampler/presets/<nombre>`, `sinte-voz/presets/<nombre>` y, para los proyectos del estudio, `sinte-studio/projects/<nombre>`).
   Las pistas del estudio usan los mismos presets y kits que los otros programas. Son del navegador y del sitio donde los guardaste: borrar los datos
   del sitio los borra.
 - **Samples (Sinte Sampler)**: el botón LOAD abre el selector de archivos del navegador, o suelta un WAV
@@ -415,6 +415,7 @@ El callback de audio no reserva memoria, no toma locks, no registra logs y no ti
 | Spec 016: Sinte Drums en el navegador | [specs/016-web-drums/spec.md](specs/016-web-drums/spec.md) |
 | Spec 017: Sinte Sampler en el navegador | [specs/017-web-sampler/spec.md](specs/017-web-sampler/spec.md) |
 | Spec 018: Sinte Studio en el navegador | [specs/018-web-studio/spec.md](specs/018-web-studio/spec.md) |
+| Spec 024: Sinte Voz en el navegador | [specs/024-web-voz/spec.md](specs/024-web-voz/spec.md) |
 | Spec 019: Sinte en el navegador publicado en GitHub Pages | [specs/019-web-pages/spec.md](specs/019-web-pages/spec.md) |
 | Spec 020: servidor MCP para Osc, Drums, Sampler y Studio | [specs/020-mcp-server/spec.md](specs/020-mcp-server/spec.md) |
 | Spec 022: voz cantada «Sinte Voz» | [specs/022-sinte-voz/spec.md](specs/022-sinte-voz/spec.md) |
