@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Sinte Voz en el navegador (spec 024). scripts/build-web.sh lo copia como voz/index.html,
+     junto al módulo que genera wasm-bindgen (sinte-voz-web.js + sinte-voz-web_bg.wasm). -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinte Voz</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sinte"></canvas>
+  <div id="cover">
+    <h1>Sinte Voz</h1>
+    <p>Voz cantada en español. Escribe la letra en el panel y toca: cada nota canta la sílaba
+       siguiente. El navegador solo deja sonar audio después de un clic. Toca con el teclado del
+       ordenador o con un teclado MIDI.</p>
+    <button id="start" type="button" disabled>Cargando…</button>
+    <p id="status" role="status"></p>
+    <p><a href="../">Otros programas de Sinte</a></p>
+    <noscript><p>Sinte necesita JavaScript y WebAssembly.</p></noscript>
+  </div>
+  <script type="module">
+    import init from "./sinte-voz-web.js";
+    init().catch((error) => {
+      document.getElementById("status").textContent =
+        "No se pudo cargar Sinte (¿el navegador admite WebAssembly?).";
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

@@ -28,6 +28,11 @@ path = "src/bin/sinte-sampler-web.rs"
 name = "sinte-studio-web"
 path = "src/bin/sinte-studio-web.rs"
 
+# Sinte Voz en el navegador (spec 024).
+[[bin]]
+name = "sinte-voz-web"
+path = "src/bin/sinte-voz-web.rs"
+
 [dependencies]
 sinte-core.workspace = true
 

@@ -15,7 +15,8 @@ use sinte_core::constants::{
     EVENT_QUEUE_CAPACITY, STUDIO_MAX_TRACKS, WEB_EXPORT_MAX_SECONDS, WEB_EXPORT_SAMPLE_RATE_HZ,
     WEB_EXPORT_TAIL_SECONDS,
 };
-use sinte_core::studio::{StudioEngine, StudioShared, recorder_channel, song_channel};
+use sinte_core::singer::LyricSender;
+use sinte_core::studio::{StudioEngine, StudioShared, TrackIndex, recorder_channel, song_channel};
 use sinte_core::{EngineMetrics, SampleRate, StereoFrame, event_queue};
 use sinte_gui::sampler::BrowserFiles;
 use sinte_gui::studio::{Exporter, StudioApp, StudioContext, StudioLibraries};
@@ -61,14 +62,17 @@ fn launch(document: &web_sys::Document) {
     let seed = start::seed();
     let engine_shared = Arc::clone(&shared);
     let engine_samplers = samplers.clone();
+    let mut lyrics: Vec<Option<LyricSender>> = Vec::new();
+    let engine_lyrics = &mut lyrics;
     let audio = start::audio_or_log(start_output_requested(
         Arc::clone(&shared),
         vec![gui_rx, midi_rx],
         metrics,
         StreamRequest::WEB,
         move |sample_rate| {
-            let engine =
+            let mut engine =
                 StudioEngine::new(sample_rate, seed, engine_shared, song_rx, Some(record_tx));
+            *engine_lyrics = lyric_senders(&mut engine);
             engine_with_samplers(engine, &engine_samplers)
         },
     ));
@@ -99,12 +103,20 @@ fn launch(document: &web_sys::Document) {
         project: None,
         samplers: samplers.clone(),
         // Sinte Voz en el navegador queda para su propia spec (spec 022, «Fuera de alcance»).
-        lyrics: Vec::new(),
+        lyrics,
     };
     start::run_panel(document, canvas, midi_ports, audio, move || StudioPanel {
         app: StudioApp::new(context),
         samplers,
     });
+}
+
+/// La letra en vivo de cada pista VOZ (spec 022). El motor se crea dentro de
+/// `start_output_requested`, así que las colas vuelven antes de abrir el panel.
+fn lyric_senders(engine: &mut StudioEngine) -> Vec<Option<LyricSender>> {
+    TrackIndex::all()
+        .map(|t| engine.take_lyric_sender(t))
+        .collect()
 }
 
 /// El estudio más el mantenimiento que en escritorio hacen los hilos de los cargadores.

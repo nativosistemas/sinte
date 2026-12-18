@@ -1,5 +1,5 @@
 # Sinte en el navegador publicado en GitHub Pages (spec 019): en cada push a main se arma el sitio de
-# `make web` (portada, osc/, drums/, sampler/ y studio/) y se despliega. En un PR que cambia este
+# `make web` (portada, osc/, drums/, sampler/, studio/ y voz/) y se despliega. En un PR que cambia este
 # workflow o el script del sitio solo se arma y se sube el artefacto, sin desplegar.
 # Requisito del repositorio (una vez): Settings → Pages → Source: «GitHub Actions».
 # Acciones fijadas por SHA de commit (el comentario indica la versión), como en ci.yml.

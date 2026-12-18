@@ -19,8 +19,9 @@ Están fijadas en `plan.md` → "Decisiones de bajo nivel". En particular:
   controles solo de `widgets/`; todo control nuevo se añade al `hit_rects()` de su módulo.
 - Plugin (spec 008): `sinte-plugin` no escribe `unsafe` (solo las macros de exportación); todo lo que
   llega del DAW se sanea en `params.rs`; `process` cumple las mismas reglas que el callback de audio.
-- Web (specs 015 a 018): `sinte-web` es la raíz de composición del navegador, con un binario
-  por programa (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`) y el
+- Web (specs 015 a 018 y 024): `sinte-web` es la raíz de composición del navegador, con un binario
+  por programa (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`,
+  `sinte-voz-web`) y el
   arranque común en `web/start.rs`; los WAV del usuario llegan por la API de archivos
   (`web/files.rs` → `SampleLoader::load_bytes`); el render del estudio vive en
   `sinte_preset::studio::render`, compartido con `sinte-app`; sus
@@ -42,7 +43,7 @@ make cov deny audit       # gates de CI
 cargo run -p sinte-app -- render --note 69 out.wav   # validación headless
 make plugin               # bundles CLAP + VST3 en target/plugins
 make mcp                  # servidor MCP en target/release/sinte-mcp (spec 020)
-make web                  # Sinte en el navegador en target/web: osc/, drums/, sampler/, studio/ (specs 015-018)
+make web                  # Sinte en el navegador en target/web: osc/, drums/, sampler/, studio/, voz/ (specs 015-018, 024)
 ```
 
 ## Estilo

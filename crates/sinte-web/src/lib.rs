@@ -1,10 +1,11 @@
 //! # sinte-web
 //!
 //! Los programas de Sinte en el navegador: Sinte Osc (spec 015), Sinte Drums (spec 016),
-//! Sinte Sampler (spec 017) y Sinte Studio (spec 018). Es una tercera raíz de composición, como `sinte-app` y `sinte-plugin`: conecta los motores de
+//! Sinte Sampler (spec 017), Sinte Studio (spec 018) y Sinte Voz (spec 024). Es una tercera raíz de composición, como `sinte-app` y `sinte-plugin`: conecta los motores de
 //! `sinte-core` con Web Audio (vía `sinte-audio`), Web MIDI y el `localStorage` del navegador,
 //! y abre el mismo panel de `sinte-gui` en un `<canvas>`. Cada programa es un binario
-//! (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`) con su propia
+//! (`sinte-osc-web`, `sinte-drums-web`, `sinte-sampler-web`, `sinte-studio-web`,
+//! `sinte-voz-web`) con su propia
 //! página.
 //!
 //! Este módulo raíz es puro y se prueba en nativo; lo que habla con el navegador vive en
@@ -29,7 +30,7 @@ pub const DRUMS_KIT_KEY_PREFIX: &str = "sinte-drums/kits/";
 pub const SAMPLER_PRESET_KEY_PREFIX: &str = "sinte-sampler/presets/";
 
 /// Prefijo de las claves de `localStorage` con los presets de usuario de Sinte Voz (spec 022),
-/// que usan las pistas VOZ del estudio en el navegador.
+/// que usan Sinte Voz y las pistas VOZ del estudio en el navegador (specs 022 y 024).
 pub const SINGER_PRESET_KEY_PREFIX: &str = "sinte-voz/presets/";
 
 /// Prefijo de las claves de `localStorage` con los proyectos de Sinte Studio (spec 018). Sus
