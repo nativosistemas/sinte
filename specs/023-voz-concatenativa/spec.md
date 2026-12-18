@@ -36,7 +36,10 @@ Sinte se publica con licencia `MIT OR Apache-2.0`. Los bancos de terceros tienen
   atribución. Pero restringe ciertos contenidos y el autor puede pedir que se retire contenido publicado.
   Esas condiciones no son compatibles con la licencia de Sinte, así que **no se incluye en el
   repositorio**: Sinte lo carga desde una carpeta del usuario, que lo descarga del sitio del autor.
-- **Camila Melodía** (Yesi-chan, Act2.4; japonés, inglés y español): se puede distribuir gratis, pero
+- **Camila Melodía** (GaTan / Yesi-chan, Act2.4; japonés, inglés y español; 44,1 kHz, 16 bits, mono,
+  unos 99 MB): raíz CV en kana, carpeta `vcv/` (1396 alias, con codas en letras latinas como «a s», «a l»,
+  «a n») y carpeta `sp/` con extras del español (rr, ñ como «nia», grupos «bra», «tra»). Su `readme.txt`
+  dice «For non-comercial use only». Se puede distribuir gratis, pero
   prohíbe el uso comercial y modificar las grabaciones (el `oto.ini` solo se puede editar para mejorar la
   calidad). Tampoco se incluye en el repositorio, ni se usa para generar archivos de prueba: sirve como
   segundo banco de prueba, cargado desde una carpeta del usuario, para uso no comercial.
@@ -164,8 +167,10 @@ carpeta de trabajo.
 - **Banco malformado**: `oto.ini` con líneas rotas, valores fuera de rango, alias repetidos, WAV inexistentes,
   rutas que intentan salir de la carpeta (`../`), WAV que no son WAV: se ignoran esas entradas con un aviso;
   si no queda ningún fragmento usable, el banco se rechaza con un mensaje claro. Nunca se cae el programa.
-- **Codificación**: `oto.ini` en UTF-8 o en Shift-JIS (habitual en UTAU); los caracteres que no se puedan
-  leer se informan.
+- **Codificación**: `oto.ini` en UTF-8 o en Shift-JIS (habitual en UTAU), `readme.txt` también en UTF-16;
+  los caracteres que no se puedan leer se informan.
+- **Varias carpetas y `oto.ini`** en un mismo banco (por idioma o esquema, como Camila: raíz CV en kana,
+  `vcv/`, `sp/`, `en/`): se leen todas y, ante alias repetidos, gana el del esquema elegido.
 - **Tamaño**: un banco más grande que el límite de memoria se rechaza antes de cargarse entero.
 - **Frecuencias de muestreo distintas** entre los WAV del banco y la salida: se convierten al cargar.
 - **Notas fuera del rango del banco** (muy agudas o graves): se cantan igual, con el aviso de que pueden
@@ -186,8 +191,11 @@ carpeta de trabajo.
 - **FR-2302**: Sinte lee bancos en el formato de UTAU: una carpeta con WAV y un `oto.ini` por carpeta, con
   los campos por fragmento: archivo, alias, inicio, zona fija (consonante), fin, pre-ataque (preutterance) y
   solapamiento (overlap). También lee el `prefix.map` de los bancos multitono.
-- **FR-2303**: Se admiten los alias en español de los esquemas **VCCV** (el de OpenUtau «ES VCCV») y **CV**;
-  la elección de fragmentos para cada sílaba se hace a partir de los fonemas de la spec 022.
+- **FR-2303**: Se admiten los esquemas **VCCV** (el de OpenUtau «ES VCCV»), **VCV** y **CV**, con alias en
+  letras latinas o en kana japonés. Un **mapa de alias** por esquema traduce los fonemas de la spec 022 a los
+  alias del banco; Sinte trae mapas para «ES VCCV» (MARIAN DIVINO) y para bancos japoneses VCV/CV con
+  extras en español (Camila Melodía). Si falta un fonema, se usa el más parecido (por ejemplo /l/ → la «r»
+  japonesa, /x/ → «h») y se avisa.
 - **FR-2304**: El motor une los fragmentos con fundidos en las zonas de solapamiento y cambia su altura y su
   duración para seguir la melodía, el vibrato y el portamento de la spec 022, sin cambiar el timbre de la voz
   al subir o bajar de altura en el rango del banco.
