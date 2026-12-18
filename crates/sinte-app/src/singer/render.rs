@@ -113,6 +113,50 @@ pub fn read_score(path: &Path) -> Result<(Score, Vec<String>), RenderError> {
 /// Avisos del banco que muestra `render` (el resto, `banco info`).
 const MAX_RENDER_BANK_WARNINGS: usize = 3;
 
+/// Banco y motor de la partitura (rutas relativas a ella) y de la línea de comandos sobre el
+/// preset; carga el banco y suma sus primeros avisos.
+fn apply_score_bank(
+    score: &mut Score,
+    preset: &mut SingerPreset,
+    args: &SingerRenderArgs,
+    warnings: &mut Vec<String>,
+) -> Result<Option<Arc<VoiceBank>>, RenderError> {
+    // El banco y el motor de la partitura (rutas relativas a ella) reemplazan los del preset.
+    if let Some(mut bank) = score.bank.take() {
+        bank.path = bank
+            .resolve(args.score.parent())
+            .to_string_lossy()
+            .into_owned();
+        preset.bank = Some(bank);
+    }
+    if let Some(engine) = score.engine.take() {
+        let bank = engine == EngineChoice::Bank;
+        preset.set(SingerParamId::Engine, if bank { 1.0 } else { 0.0 });
+    }
+    apply_bank_args(preset, &args.bank);
+    let bank = load_preset_bank(preset)?.map(|(bank, report)| {
+        // Del banco, solo los primeros avisos: el informe completo es `banco info`.
+        let all = bank_warnings(&report);
+        if all.len() > MAX_RENDER_BANK_WARNINGS {
+            let more = all.len() - MAX_RENDER_BANK_WARNINGS;
+            warnings.extend(all.into_iter().take(MAX_RENDER_BANK_WARNINGS));
+            warnings.push(format!(
+                "y {more} avisos más del banco (sinte-voz banco info los muestra)"
+            ));
+        } else {
+            warnings.extend(all);
+        }
+        tracing::info!(
+        event = "render_bank",
+        bank = %report.name,
+        scheme = report.scheme.map_or("", AliasScheme::key),
+        fragments = report.fragments,
+        );
+        bank
+    });
+    Ok(bank)
+}
+
 /// Render validado.
 #[derive(Debug, Clone)]
 pub struct SingerRenderRequest {
@@ -140,36 +184,7 @@ impl SingerRenderRequest {
             (None, ScoreSound::Preset(name)) => resolve_preset(name)?,
             (None, ScoreSound::Params(preset)) => preset.clone(),
         };
-        // El banco y el motor de la partitura (rutas relativas a ella) reemplazan los del preset.
-        if let Some(bank) = score.bank.take() {
-            preset.bank = Some(bank);
-            preset = with_bank_base(preset, args.score.parent());
-        }
-        if let Some(engine) = score.engine.take() {
-            let bank = engine == EngineChoice::Bank;
-            preset.set(SingerParamId::Engine, if bank { 1.0 } else { 0.0 });
-        }
-        apply_bank_args(&mut preset, &args.bank);
-        let bank = load_preset_bank(&preset)?.map(|(bank, report)| {
-            // Del banco, solo los primeros avisos: el informe completo es `banco info`.
-            let all = bank_warnings(&report);
-            if all.len() > MAX_RENDER_BANK_WARNINGS {
-                let more = all.len() - MAX_RENDER_BANK_WARNINGS;
-                warnings.extend(all.into_iter().take(MAX_RENDER_BANK_WARNINGS));
-                warnings.push(format!(
-                    "y {more} avisos más del banco (sinte-voz banco info los muestra)"
-                ));
-            } else {
-                warnings.extend(all);
-            }
-            tracing::info!(
-                event = "render_bank",
-                bank = %report.name,
-                scheme = report.scheme.map_or("", AliasScheme::key),
-                fragments = report.fragments,
-            );
-            bank
-        });
+        let bank = apply_score_bank(&mut score, &mut preset, args, &mut warnings)?;
         let (lyric_warnings, syllables) = lyric_report(&score);
         warnings.extend(lyric_warnings);
         let project = score.to_project(&preset)?;

@@ -79,6 +79,7 @@ pub fn safe_name(name: &str) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::float_cmp)] // valores exactos leídos del texto
 mod tests {
     use super::*;
 
