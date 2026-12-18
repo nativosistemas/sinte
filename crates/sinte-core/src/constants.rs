@@ -370,3 +370,39 @@ pub const SINGER_DEFAULT_RELEASE_MS: f32 = 120.0;
 pub const SINGER_DEFAULT_ATTACK_MS: f32 = 10.0;
 /// Semilla del ruido de la voz al empezar un render.
 pub const SINGER_NOISE_SEED: u64 = 0x5EED_0022;
+
+// --- Sinte Voz con bancos de voz grabados (spec 023) ---
+
+/// Bytes máximos de WAV que se leen de un banco.
+pub const MAX_BANK_WAV_BYTES: u64 = 512 * 1024 * 1024;
+/// Fragmentos (alias) máximos de un banco.
+pub const MAX_BANK_FRAGMENTS: usize = 20_000;
+/// Tonos máximos de un banco multitono (`prefix.map`).
+pub const MAX_BANK_PITCHES: usize = 8;
+/// Bytes máximos de una línea de `oto.ini`.
+pub const MAX_OTO_LINE_BYTES: usize = 2048;
+/// Duración máxima de un fragmento, en milisegundos.
+pub const MAX_FRAGMENT_MS: f64 = 30_000.0;
+/// Grupos de ataque distintos de la tabla de unidades.
+pub const MAX_ONSET_CLUSTERS: usize = 64;
+/// Grupos de coda distintos de la tabla de unidades.
+pub const MAX_CODA_CLUSTERS: usize = 16;
+/// Capacidad de la cola de bancos hacia el motor.
+pub const BANK_SWAP_QUEUE: usize = 2;
+/// Capacidad de la cola de bancos retirados.
+pub const BANK_RETIRE_QUEUE: usize = 4;
+/// Fundido al cambiar de motor o de banco, en milisegundos.
+pub const ENGINE_CROSSFADE_MS: f32 = 20.0;
+/// Adelanto mínimo del ataque con el motor de banco, en ms (los fragmentos empiezan antes de la
+/// vocal, en su pre-ataque).
+pub const BANK_ONSET_LEAD_MS: f32 = 200.0;
+/// Unidades (ataques, codas y finales) que el articulador recuerda.
+pub const UNIT_TIMELINE_CAPACITY: usize = 32;
+/// Separación de los granos en las zonas sordas, en milisegundos.
+pub const PSOLA_UNVOICED_HOP_MS: f32 = 5.0;
+/// Altura mínima que se analiza en un banco, en Hz.
+pub const PSOLA_MIN_F0_HZ: f32 = 60.0;
+/// Altura máxima que se analiza en un banco, en Hz.
+pub const PSOLA_MAX_F0_HZ: f32 = 1200.0;
+/// Tramo final estable de un fragmento que se repite para sostener una nota larga, en ms.
+pub const PSOLA_HOLD_MS: f32 = 80.0;

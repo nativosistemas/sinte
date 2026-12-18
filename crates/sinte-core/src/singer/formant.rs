@@ -284,6 +284,7 @@ mod tests {
             breath: 0.0,
             tension: 0.5,
             formant_scale: 1.0,
+            ..VoiceFrame::SILENCE
         }
     }
 
@@ -359,6 +360,7 @@ mod calibration {
                 breath: 0.0,
                 tension: 0.5,
                 formant_scale: 1.0,
+                ..VoiceFrame::SILENCE
             };
             let mut all = Vec::new();
             let mut buf = [0.0f32; 32];
@@ -439,6 +441,7 @@ mod calibration {
             breath: 0.0,
             tension: 0.5,
             formant_scale: 1.0,
+            ..VoiceFrame::SILENCE
         };
         let target = FormantTarget {
             zero_depth: depth,

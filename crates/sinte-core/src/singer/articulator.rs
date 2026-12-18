@@ -7,15 +7,17 @@
 //! bloques de render. RT-safe: arrays de tamaño fijo, sin reservas.
 
 use super::backend::VoiceFrame;
+use super::bank::units::{coda_index, onset_index};
+use super::bank::{EngineChoice, Prev, UnitCue, UnitKey, Vowel};
 use super::params::SingerParams;
 use super::phones::{Phone, PhoneClass, PhonePart};
 use super::syllable::{SungSyllable, Syllable};
 use super::timing::{Plan, Segment, nominal_frames, place, window_start};
 use crate::constants::{
-    A4_FREQUENCY_HZ, A4_MIDI_NOTE, GLIDE_MS, LIVE_ONSET_MAX_MS, MAX_ONSET_LEAD_MS, MIN_VOWEL_MS,
-    SINGER_CONTROL_FRAMES, SINGER_LEVEL_RAMP_MS, SINGER_SCHEDULE_CAPACITY,
-    SINGER_VELOCITY_RANGE_DB, TRANSITION_CV_MS, TRANSITION_VC_MS, TRANSITION_VV_MS,
-    VEL_TENSION_BOOST, VIBRATO_FADE_MS,
+    A4_FREQUENCY_HZ, A4_MIDI_NOTE, BANK_ONSET_LEAD_MS, GLIDE_MS, LIVE_ONSET_MAX_MS,
+    MAX_ONSET_LEAD_MS, MIN_VOWEL_MS, SINGER_CONTROL_FRAMES, SINGER_LEVEL_RAMP_MS,
+    SINGER_SCHEDULE_CAPACITY, SINGER_VELOCITY_RANGE_DB, TRANSITION_CV_MS, TRANSITION_VC_MS,
+    TRANSITION_VV_MS, UNIT_TIMELINE_CAPACITY, VEL_TENSION_BOOST, VIBRATO_FADE_MS,
 };
 use crate::envelope::AdsrEnvelope;
 use crate::events::Note;
@@ -77,6 +79,12 @@ const EMPTY_ITEM: Item = Item {
     stage: Stage::Pending,
 };
 
+const EMPTY_UNIT: UnitCue = UnitCue {
+    key: UnitKey::Ending { vowel: Vowel::A },
+    anchor: 0,
+    id: 0,
+};
+
 const EMPTY_SEGMENT: Segment = Segment {
     at: 0,
     phone: Phone::A,
@@ -98,6 +106,10 @@ pub struct Articulator {
     free_from: u64,
     envelope: AdsrEnvelope,
     glide: (f64, f64, u64, u64),
+    /// Unidades anunciadas al motor de banco (spec 023), en orden de anclaje.
+    units: [UnitCue; UNIT_TIMELINE_CAPACITY],
+    units_len: usize,
+    next_unit: u32,
     vibrato_start: u64,
     velocity: u8,
     dropped: u64,
@@ -121,6 +133,9 @@ impl Articulator {
             free_from: 0,
             envelope: AdsrEnvelope::new(sample_rate),
             glide: (5700.0, 5700.0, 0, 0),
+            units: [EMPTY_UNIT; UNIT_TIMELINE_CAPACITY],
+            units_len: 0,
+            next_unit: 1,
             vibrato_start: 0,
             velocity: 100,
             dropped: 0,
@@ -182,6 +197,12 @@ impl Articulator {
         self.agenda_len = 0;
         self.envelope.gate_off();
         self.truncate_future();
+        let now = self.now;
+        let kept = self
+            .units
+            .get(..self.units_len)
+            .map_or(0, |u| u.partition_point(|c| c.anchor <= now));
+        self.units_len = kept;
         self.current = None;
         self.free_from = self.now;
     }
@@ -278,7 +299,11 @@ impl Articulator {
             return true;
         }
         let onset: Vec0 = Vec0::of(Self::onset_of(&note));
-        let nominal = nominal_frames(onset.as_slice(), self.sample_rate);
+        let mut nominal = nominal_frames(onset.as_slice(), self.sample_rate);
+        if self.params.engine == EngineChoice::Bank {
+            // Los fragmentos del banco empiezan antes de la vocal (su pre-ataque).
+            nominal = nominal.max(self.frames(BANK_ONSET_LEAD_MS));
+        }
         let earliest = self.current.map_or(self.free_from, |c| {
             c.vowel_start + self.frames(MIN_VOWEL_MS)
         });
@@ -298,6 +323,13 @@ impl Articulator {
         self.plan.clear();
         place(onset.as_slice(), onset_start, vowel_start, &mut self.plan);
         self.commit_plan();
+        let prev = if legato {
+            Prev::Vowel(vowel_of(self.last_vowel))
+        } else {
+            Prev::Silence
+        };
+        let vowel = self.vowel_of_note(&note);
+        self.emit_onset(prev, onset.as_slice(), vowel, vowel_start);
         if !legato {
             self.envelope.gate_on();
             self.vibrato_start = vowel_start;
@@ -390,6 +422,31 @@ impl Articulator {
             &mut self.plan,
         );
         self.commit_plan();
+        let coda = consonants(end.as_slice());
+        let vowel = vowel_of(self.last_vowel);
+        let prev = if coda.as_slice().is_empty() {
+            Prev::Vowel(vowel)
+        } else {
+            self.emit(
+                UnitKey::Coda {
+                    vowel,
+                    cluster: coda_index(self.realize(coda.as_slice()).as_slice()),
+                },
+                start.max(self.now),
+            );
+            if coda.as_slice().last().is_some_and(|p| p.is_nasal()) {
+                Prev::N
+            } else {
+                Prev::Silence
+            }
+        };
+        let next_vowel = self.vowel_of_note(&next_note);
+        self.emit_onset(
+            prev,
+            Self::onset_of(&next_note),
+            next_vowel,
+            next_at.max(self.now),
+        );
         // El Note On siguiente ya tiene su ataque: solo le falta la vocal.
         if let Some(on) = self
             .agenda
@@ -422,6 +479,19 @@ impl Articulator {
             &mut self.plan,
         );
         self.commit_plan();
+        let coda = consonants(end.as_slice());
+        let vowel = vowel_of(self.last_vowel);
+        if coda.as_slice().is_empty() {
+            self.emit(UnitKey::Ending { vowel }, finish.max(self.now));
+        } else {
+            self.emit(
+                UnitKey::Coda {
+                    vowel,
+                    cluster: coda_index(self.realize(coda.as_slice()).as_slice()),
+                },
+                start.max(self.now),
+            );
+        }
         if live {
             self.remove_front();
             self.envelope.gate_off();
@@ -552,6 +622,79 @@ impl Articulator {
             breath: self.params.breath,
             tension,
             formant_scale: 1.0 + self.params.formant,
+            units: self.upcoming_units(),
+            now: self.now,
+            release_at: self.release_at(),
+            engine: self.params.engine,
+        }
+    }
+
+    /// Las dos próximas unidades cuyo ancla no pasó hace más de un bloque.
+    fn upcoming_units(&self) -> [Option<UnitCue>; 2] {
+        let floor = self.now.saturating_sub(SINGER_CONTROL_FRAMES as u64);
+        let mut found = self
+            .units
+            .get(..self.units_len)
+            .unwrap_or(&[])
+            .iter()
+            .filter(|u| u.anchor >= floor);
+        [found.next().copied(), found.next().copied()]
+    }
+
+    /// Frame del Note Off agendado de la nota que suena.
+    fn release_at(&self) -> Option<u64> {
+        let note = self.current?.note;
+        self.agenda
+            .get(..self.agenda_len)?
+            .iter()
+            .find(|i| matches!(i.event, Event::Off(n) if n == note))
+            .map(|i| i.at)
+    }
+
+    /// Fonemas realizados por el dialecto.
+    fn realize(&self, phones: &[Phone]) -> Vec0 {
+        let mut out = Vec0::of(&[]);
+        for p in phones {
+            out.extend(&[p.realized(self.params.dialect)]);
+        }
+        out
+    }
+
+    /// Vocal que canta una nota.
+    fn vowel_of_note(&self, note: &SungNote) -> Vowel {
+        vowel_of(match note.syllable {
+            Some(SungSyllable::Syllable(s)) => s.main_vowel(),
+            Some(SungSyllable::Melisma) => self.last_vowel,
+            None => self.params.vowel,
+        })
+    }
+
+    fn emit_onset(&mut self, prev: Prev, onset: &[Phone], vowel: Vowel, anchor: u64) {
+        let cluster = onset_index(self.realize(onset).as_slice());
+        self.emit(
+            UnitKey::Onset {
+                prev,
+                cluster,
+                vowel,
+            },
+            anchor,
+        );
+    }
+
+    /// Anuncia una unidad al motor de banco.
+    fn emit(&mut self, key: UnitKey, anchor: u64) {
+        if self.units_len == UNIT_TIMELINE_CAPACITY {
+            self.units.copy_within(1.., 0);
+            self.units_len -= 1;
+        }
+        if let Some(slot) = self.units.get_mut(self.units_len) {
+            *slot = UnitCue {
+                key,
+                anchor,
+                id: self.next_unit,
+            };
+            self.units_len += 1;
+            self.next_unit = self.next_unit.wrapping_add(1).max(1);
         }
     }
 
@@ -628,6 +771,20 @@ impl Articulator {
             self.timeline_len += 1;
         }
     }
+}
+
+/// Vocal de un fonema vocálico (/a/ si no lo es).
+fn vowel_of(phone: Phone) -> Vowel {
+    Vowel::of(phone).unwrap_or(Vowel::A)
+}
+
+/// Solo las consonantes (la coda sin las semivocales finales).
+fn consonants(phones: &[Phone]) -> Vec0 {
+    let mut out = Vec0::of(&[]);
+    for p in phones.iter().filter(|p| !p.class().is_vocalic()) {
+        out.extend(&[*p]);
+    }
+    out
 }
 
 /// Semivocales finales y coda de una sílaba.
