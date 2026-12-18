@@ -23,7 +23,7 @@ use crate::instrument::Instrument;
 use crate::param_store::ParamSource;
 use crate::sampler::{SampleBuffer, SampleLink, Sampler};
 use crate::shaper::soft_knee;
-use crate::singer::{LyricSender, Singer, SungNote, lyric_link};
+use crate::singer::{BankSender, LyricSender, Singer, SungNote, VoiceBank, lyric_link};
 use crate::smoother::Smoother;
 use std::f32::consts::SQRT_2;
 use std::sync::Arc;
@@ -399,6 +399,19 @@ impl StudioEngine {
     /// GUI). No-RT.
     pub fn take_lyric_sender(&mut self, track: TrackIndex) -> Option<LyricSender> {
         self.slots.get_mut(track.get())?.lyric_sender.take()
+    }
+
+    /// Entrega el extremo no-RT de la cola de bancos de la voz de `track` (spec 023; una sola
+    /// vez, para el cargador de bancos). No-RT.
+    pub fn take_bank_sender(&mut self, track: TrackIndex) -> Option<BankSender> {
+        self.slots.get_mut(track.get())?.singer.take_bank_sender()
+    }
+
+    /// Fija el banco de la voz de `track` sin pasar por la cola (render offline). No-RT.
+    pub fn set_bank_immediate(&mut self, track: TrackIndex, bank: Option<Arc<VoiceBank>>) {
+        if let Some(slot) = self.slots.get_mut(track.get()) {
+            slot.singer.set_bank_immediate(bank);
+        }
     }
 
     /// Fija el sample del sampler de `track` sin pasar por la cola (render offline y al crear

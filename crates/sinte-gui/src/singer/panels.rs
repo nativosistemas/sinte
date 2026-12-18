@@ -25,6 +25,8 @@ pub type SingerKnob = Knob<P>;
 pub const VOWEL_NAMES: [&str; 5] = ["A", "E", "I", "O", "U"];
 /// Opciones de DIALECT.
 pub const DIALECT_NAMES: [&str; 2] = ["NEUTRO", "RIOPLATENSE"];
+/// Opciones de ENGINE (spec 023).
+pub const ENGINE_NAMES: [&str; 2] = ["FORMANTES", "BANCO"];
 
 /// Perillas de FUENTE.
 pub const SOURCE_KNOBS: [SingerKnob; 2] = [
@@ -108,6 +110,16 @@ fn show_choice(
 
 fn choice_hit(param: P) -> Hit {
     (param.key(), param_cell(param))
+}
+
+/// Dibuja la elección ENGINE (en el módulo LETRA).
+pub fn show_engine(ui: &Ui, layout: &Layout, store: &SingerStore) {
+    show_choice(ui, layout, store, P::Engine, &ENGINE_NAMES, ACCENT_FX);
+}
+
+/// Zona de ENGINE.
+pub fn engine_hit() -> Hit {
+    choice_hit(P::Engine)
 }
 
 /// Dibuja FUENTE, TRACTO, EXPRESIÓN, AMP, OUTPUT y EFFECTS. `levels` son los niveles `(L, R)`.

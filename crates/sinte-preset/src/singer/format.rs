@@ -1,4 +1,4 @@
-//! Formato JSON `sinte-voz-preset` v1 (spec 022, contracts/file-formats.md):
+//! Formato JSON `sinte-voz-preset` v1 (spec 022) y v2 (spec 023, contracts/file-formats.md):
 //!
 //! ```json
 //! { "format": "sinte-voz-preset", "version": 1, "name": "Tenor",
@@ -8,18 +8,24 @@
 //! Las claves de `params` son [`SingerParamId::key`] y siguen las reglas de Sinte (ausente ⇒
 //! defecto, desconocida ⇒ aviso, fuera de rango ⇒ saturada). VOWEL y DIALECT se guardan por su
 //! clave de texto. El preset nunca guarda la letra (FR-2214).
+//!
+//! La v2 (spec 023) suma ENGINE por su clave (`"formantes"`/`"banco"`) y `bank`: la carpeta del
+//! banco de voz y su esquema. Se escribe v2 solo si hace falta (banco o ENGINE=banco): los presets
+//! de la 022 siguen saliendo idénticos.
 
 use crate::PresetError;
 use crate::format::{DecodedOf, MAX_PRESET_BYTES, PresetFormat, json_number, to_f32};
 use serde_json::{Map, Value};
 use sinte_core::singer::params::{VOWELS, default_values};
-use sinte_core::singer::{Dialect, SingerParamId};
+use sinte_core::singer::{AliasScheme, Dialect, EngineChoice, SingerParamId};
 use sinte_core::{ParamStoreOf, ParamTable};
 
 /// Identificador del formato.
 pub const SINGER_FORMAT_ID: &str = "sinte-voz-preset";
 /// Versión del formato que se escribe y la máxima que se lee.
-pub const SINGER_FORMAT_VERSION: u64 = 1;
+pub const SINGER_FORMAT_VERSION: u64 = 2;
+/// Versión que se escribe cuando el preset no usa nada de la v2.
+const SINGER_FORMAT_VERSION_V1: u64 = 1;
 /// Tolerancia relativa al comparar valores (detección de "modificado").
 const MATCH_TOLERANCE: f32 = 1e-5;
 /// Claves de las vocales de VOWEL, en orden de índice.
@@ -32,6 +38,67 @@ pub struct SingerPreset {
     pub name: String,
     /// Valores ya saneados, indexados por [`SingerParamId::index`].
     pub values: [f32; SingerParamId::COUNT],
+    /// Banco de voz (spec 023), si tiene.
+    pub bank: Option<BankRef>,
+}
+
+/// Dónde está un banco de voz y con qué esquema se leen sus alias (spec 023).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BankRef {
+    /// Carpeta, tal como se guardó: relativa al archivo que la nombra o absoluta.
+    pub path: String,
+    /// Esquema forzado; `None` = detección automática.
+    pub scheme: Option<AliasScheme>,
+}
+
+impl BankRef {
+    /// Carpeta del banco: `path` absoluta, o relativa a `base` (la carpeta del archivo).
+    pub fn resolve(&self, base: Option<&std::path::Path>) -> std::path::PathBuf {
+        let path = std::path::Path::new(&self.path);
+        match base {
+            Some(base) if path.is_relative() => base.join(path),
+            _ => path.to_path_buf(),
+        }
+    }
+
+    /// Objeto JSON `{"path": …, "scheme": …}`.
+    pub fn to_value(&self) -> Value {
+        let mut map = Map::new();
+        map.insert("path".into(), Value::from(self.path.as_str()));
+        if let Some(scheme) = self.scheme {
+            map.insert("scheme".into(), Value::from(scheme.key()));
+        }
+        Value::Object(map)
+    }
+
+    /// Lee el objeto `bank`; `None` y un aviso si no se entiende.
+    pub fn from_value(value: &Value, warnings: &mut Vec<String>) -> Option<Self> {
+        let Some(path) = value
+            .get("path")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|p| !p.is_empty() && p.len() <= 4096)
+        else {
+            warnings.push("«bank» sin carpeta válida: se ignora".to_owned());
+            return None;
+        };
+        let scheme = match value.get("scheme").and_then(Value::as_str) {
+            None => None,
+            Some(key) => {
+                let scheme = AliasScheme::from_key(key.trim());
+                if scheme.is_none() {
+                    warnings.push(format!(
+                        "esquema de banco desconocido «{key}»: se detecta solo"
+                    ));
+                }
+                scheme
+            }
+        };
+        Some(Self {
+            path: path.to_owned(),
+            scheme,
+        })
+    }
 }
 
 impl SingerPreset {
@@ -40,6 +107,7 @@ impl SingerPreset {
         Self {
             name: name.into(),
             values: default_values(),
+            bank: None,
         }
     }
 
@@ -48,6 +116,7 @@ impl SingerPreset {
         Self {
             name: name.into(),
             values: SingerParamId::ALL.map(|id| store.get(id)),
+            bank: None,
         }
     }
 
@@ -115,7 +184,14 @@ fn option_index(value: f32) -> usize {
     index
 }
 
-/// Valor JSON de un parámetro: VOWEL y DIALECT por su clave, el resto como número.
+/// `true` si el preset necesita la v2 del formato (banco o ENGINE=banco).
+pub fn needs_v2(preset: &SingerPreset) -> bool {
+    preset.bank.is_some()
+        || EngineChoice::from_index(option_index(preset.get(SingerParamId::Engine)))
+            == EngineChoice::Bank
+}
+
+/// Valor JSON de un parámetro: VOWEL, DIALECT y ENGINE por su clave, el resto como número.
 pub fn param_value(id: SingerParamId, value: f32) -> Value {
     match id {
         SingerParamId::Vowel => {
@@ -126,6 +202,7 @@ pub fn param_value(id: SingerParamId, value: f32) -> Value {
                 .unwrap_or_default()
                 .key(),
         ),
+        SingerParamId::Engine => Value::from(EngineChoice::from_index(option_index(value)).key()),
         _ => json_number(value),
     }
 }
@@ -142,6 +219,10 @@ pub fn read_param(id: SingerParamId, value: &Value) -> Option<f32> {
                 .and_then(|i| u8::try_from(i).ok())
                 .map(f32::from),
             SingerParamId::Dialect => Dialect::from_key(&text).map(|d| f32::from(d.index())),
+            SingerParamId::Engine => EngineChoice::from_key(&text).map(|e| match e {
+                EngineChoice::Formant => 0.0,
+                EngineChoice::Bank => 1.0,
+            }),
             _ => None,
         };
     }
@@ -150,18 +231,35 @@ pub fn read_param(id: SingerParamId, value: &Value) -> Option<f32> {
 
 /// Serializa un preset de la voz (JSON legible).
 pub fn singer_to_json(preset: &SingerPreset) -> String {
-    let params: Map<String, Value> = SingerParamId::ALL
-        .iter()
-        .map(|id| (id.key().to_owned(), param_value(*id, preset.get(*id))))
-        .collect();
+    let v2 = needs_v2(preset);
     let mut root = Map::new();
     root.insert("format".into(), Value::from(SINGER_FORMAT_ID));
-    root.insert("version".into(), Value::from(SINGER_FORMAT_VERSION));
+    root.insert(
+        "version".into(),
+        Value::from(if v2 {
+            SINGER_FORMAT_VERSION
+        } else {
+            SINGER_FORMAT_VERSION_V1
+        }),
+    );
     root.insert("name".into(), Value::from(preset.name.as_str()));
-    root.insert("params".into(), Value::Object(params));
+    root.insert("params".into(), Value::Object(params_object(preset)));
+    if let Some(bank) = &preset.bank {
+        root.insert("bank".into(), bank.to_value());
+    }
     let mut text = serde_json::to_string_pretty(&Value::Object(root)).unwrap_or_default();
     text.push('\n');
     text
+}
+
+/// Objeto `params` de un preset. ENGINE solo aparece en la v2 (los archivos de la 022 no cambian).
+pub fn params_object(preset: &SingerPreset) -> Map<String, Value> {
+    let v2 = needs_v2(preset);
+    SingerParamId::ALL
+        .iter()
+        .filter(|id| v2 || **id != SingerParamId::Engine)
+        .map(|id| (id.key().to_owned(), param_value(*id, preset.get(*id))))
+        .collect()
 }
 
 /// Aplica un objeto `params` a un preset y devuelve los avisos.
@@ -223,7 +321,10 @@ pub fn singer_from_value(root: &Value) -> Result<DecodedOf<SingerPreset>, Preset
         .ok_or(PresetError::MissingParams)?;
     let name = root.get("name").and_then(Value::as_str).unwrap_or_default();
     let mut preset = SingerPreset::defaults(name);
-    let warnings = apply_params(&mut preset, params);
+    let mut warnings = apply_params(&mut preset, params);
+    if let Some(bank) = root.get("bank").filter(|b| !b.is_null()) {
+        preset.bank = BankRef::from_value(bank, &mut warnings);
+    }
     Ok(DecodedOf { preset, warnings })
 }
 
@@ -271,8 +372,8 @@ mod tests {
         assert!((d.preset.get(SingerParamId::Dialect) - 1.0).abs() < f32::EPSILON);
         assert_eq!(d.warnings.len(), 3);
         assert_eq!(
-            singer_from_json(r#"{"format":"sinte-voz-preset","version":2,"params":{}}"#),
-            Err(PresetError::UnsupportedVersion(2))
+            singer_from_json(r#"{"format":"sinte-voz-preset","version":3,"params":{}}"#),
+            Err(PresetError::UnsupportedVersion(3))
         );
         assert_eq!(
             singer_from_json(r#"{"format":"sinte-preset","version":1,"params":{}}"#),
@@ -290,5 +391,53 @@ mod tests {
             singer_from_json(r#"{"format":"sinte-voz-preset","version":1,"params":{}}"#).unwrap();
         assert_eq!(d.preset.values, default_values());
         assert!(d.preset.matches(&default_values()));
+    }
+
+    #[test]
+    fn presets_without_bank_still_write_v1_without_engine() {
+        let text = singer_to_json(&sample());
+        assert!(text.contains("\"version\": 1"));
+        assert!(!text.contains("engine"));
+        assert!(!text.contains("bank"));
+    }
+
+    #[test]
+    fn v2_roundtrips_engine_and_bank() {
+        let mut p = sample();
+        p.set(SingerParamId::Engine, 1.0);
+        p.bank = Some(BankRef {
+            path: "../bancos/Camila".into(),
+            scheme: Some(AliasScheme::JaVcv),
+        });
+        let text = singer_to_json(&p);
+        assert!(text.contains("\"version\": 2"));
+        assert!(text.contains("\"engine\": \"banco\""));
+        assert!(text.contains("\"scheme\": \"ja-vcv\""));
+        let back = singer_from_json(&text).unwrap();
+        assert_eq!(back.warnings, Vec::<String>::new());
+        assert_eq!(back.preset, p);
+        // Solo ENGINE=banco, sin banco: también v2.
+        p.bank = None;
+        assert!(singer_to_json(&p).contains("\"version\": 2"));
+    }
+
+    #[test]
+    fn bad_bank_objects_warn_and_are_ignored() {
+        let text = r#"{"format":"sinte-voz-preset","version":2,"name":"x","params":{},
+            "bank":{"path":"b","scheme":"klingon"}}"#;
+        let d = singer_from_json(text).unwrap();
+        assert_eq!(d.preset.bank.as_ref().unwrap().scheme, None);
+        assert_eq!(d.warnings.len(), 1);
+        let text = r#"{"format":"sinte-voz-preset","version":2,"name":"x","params":{},
+            "bank":{"path":""}}"#;
+        let d = singer_from_json(text).unwrap();
+        assert!(d.preset.bank.is_none());
+        assert_eq!(d.warnings.len(), 1);
+        let base = std::path::Path::new("/presets");
+        let rel = BankRef {
+            path: "b".into(),
+            scheme: None,
+        };
+        assert_eq!(rel.resolve(Some(base)), base.join("b"));
     }
 }

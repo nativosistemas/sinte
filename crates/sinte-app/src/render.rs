@@ -70,6 +70,9 @@ pub enum RenderError {
     /// Partitura de Sinte Voz ilegible o con una letra que no se puede cantar (spec 022).
     #[error(transparent)]
     Score(#[from] sinte_preset::singer::ScoreError),
+    /// El banco de voz no se puede usar (spec 023): el mensaje es el de `BankError`.
+    #[error("banco de voz: {0}")]
+    Bank(sinte_preset::singer::bank::BankError),
     /// Error de E/S o de codificación WAV.
     #[error("no se pudo escribir el WAV: {0}")]
     Io(String),
@@ -78,7 +81,12 @@ pub enum RenderError {
 impl RenderError {
     /// `true` si es un error de uso (código de salida 2).
     pub const fn is_usage(&self) -> bool {
-        !matches!(self, Self::Io(_) | Self::Sample(_) | Self::Score(_))
+        match self {
+            // Carpeta inexistente: uso inválido; banco rechazado: error de ejecución.
+            Self::Bank(e) => matches!(e, sinte_preset::singer::bank::BankError::NotFound),
+            Self::Io(_) | Self::Sample(_) | Self::Score(_) => false,
+            _ => true,
+        }
     }
 }
 
