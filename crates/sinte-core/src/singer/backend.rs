@@ -74,4 +74,8 @@ pub trait VoiceBackend: Send {
     fn render(&mut self, frame: &VoiceFrame, out: &mut [f32]);
     /// Olvida lo que tenía programado (la agenda de la voz se vació). Por defecto, nada.
     fn cancel_pending(&mut self) {}
+    /// `true` si el motor canta con un banco (la articulación adelanta los ataques). Por defecto, no.
+    fn has_bank(&self) -> bool {
+        false
+    }
 }

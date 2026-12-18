@@ -1,6 +1,7 @@
 //! Sinte Voz (spec 022): presets de la voz y partituras con letra. Los presets de usuario se
 //! guardan en la subcarpeta [`SINGER_SUBDIR`] del directorio de presets de Sinte.
 
+pub mod bank;
 pub mod factory;
 pub mod format;
 pub mod log;

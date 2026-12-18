@@ -76,6 +76,10 @@ impl DualBackend {
 }
 
 impl VoiceBackend for DualBackend {
+    fn has_bank(&self) -> bool {
+        self.bank.has_bank()
+    }
+
     fn new(sample_rate: SampleRate) -> Self {
         let (sender, link) = bank_link();
         let fade = sample_rate.samples_for_ms(ENGINE_CROSSFADE_MS).max(1);

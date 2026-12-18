@@ -114,6 +114,8 @@ pub struct Articulator {
     velocity: u8,
     dropped: u64,
     params: SingerParams,
+    /// `true` si el motor de voz tiene un banco cargado (spec 023).
+    bank_ready: bool,
 }
 
 impl Articulator {
@@ -140,9 +142,15 @@ impl Articulator {
             velocity: 100,
             dropped: 0,
             params,
+            bank_ready: false,
         };
         articulator.set_params(&params);
         articulator
+    }
+
+    /// Avisa si el motor tiene banco: sin banco, ENGINE=banco canta igual que formantes. RT.
+    pub const fn set_bank_ready(&mut self, ready: bool) {
+        self.bank_ready = ready;
     }
 
     /// Aplica los parámetros.
@@ -300,7 +308,7 @@ impl Articulator {
         }
         let onset: Vec0 = Vec0::of(Self::onset_of(&note));
         let mut nominal = nominal_frames(onset.as_slice(), self.sample_rate);
-        if self.params.engine == EngineChoice::Bank {
+        if self.params.engine == EngineChoice::Bank && self.bank_ready {
             // Los fragmentos del banco empiezan antes de la vocal (su pre-ataque).
             nominal = nominal.max(self.frames(BANK_ONSET_LEAD_MS));
         }

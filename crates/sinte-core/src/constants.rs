@@ -406,3 +406,6 @@ pub const PSOLA_MIN_F0_HZ: f32 = 60.0;
 pub const PSOLA_MAX_F0_HZ: f32 = 1200.0;
 /// Tramo final estable de un fragmento que se repite para sostener una nota larga, en ms.
 pub const PSOLA_HOLD_MS: f32 = 80.0;
+/// Distancia máxima a la que el banco mira el próximo fragmento o el Note Off para estirar
+/// la vocal. Menor que `SINGER_LOOKAHEAD_MS`: así el render no depende del tamaño de bloque.
+pub const BANK_AIM_HORIZON_MS: u32 = 400;

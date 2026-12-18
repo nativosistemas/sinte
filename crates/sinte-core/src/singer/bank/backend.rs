@@ -7,7 +7,7 @@
 use super::link::BankLink;
 use super::psola::FragmentPlayer;
 use super::{Fragment, VoiceBank};
-use crate::constants::SINGER_CONTROL_FRAMES;
+use crate::constants::{BANK_AIM_HORIZON_MS, SINGER_CONTROL_FRAMES};
 use crate::frame::SampleRate;
 use crate::singer::backend::{VoiceBackend, VoiceFrame};
 use std::sync::Arc;
@@ -29,6 +29,8 @@ struct Scheduled {
 #[derive(Debug)]
 pub struct BankBackend {
     out_rate: f64,
+    /// `BANK_AIM_HORIZON_MS` en frames de salida.
+    aim_horizon: u64,
     bank: Option<Arc<VoiceBank>>,
     link: Option<BankLink>,
     /// Banco que no cupo en la cola de retiro: se reintenta en el bloque siguiente.
@@ -194,6 +196,7 @@ impl VoiceBackend for BankBackend {
     fn new(sample_rate: SampleRate) -> Self {
         Self {
             out_rate: f64::from(sample_rate.hz()),
+            aim_horizon: u64::from(sample_rate.hz()) * u64::from(BANK_AIM_HORIZON_MS) / 1000,
             bank: None,
             link: None,
             retiring: None,
@@ -245,7 +248,8 @@ impl VoiceBackend for BankBackend {
                 .next_due()
                 .map(|(_, at)| at)
                 .or(frame.release_at)
-                .map(|at| at.saturating_sub(now));
+                .map(|at| at.saturating_sub(now))
+                .filter(|left| *left <= self.aim_horizon);
             if let Some(p) = self.players.get_mut(self.newest) {
                 p.aim(target, self.out_rate);
             }

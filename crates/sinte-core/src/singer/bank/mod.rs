@@ -189,6 +189,7 @@ impl VoiceBank {
     ///
     /// # Errors
     /// [`BankBuildError`].
+    #[allow(clippy::too_many_lines)] // validación fragmento a fragmento, lineal
     pub fn new(parts: BankParts) -> Result<Self, BankBuildError> {
         if parts.fragments.len() > MAX_BANK_FRAGMENTS || parts.pitches.len() > MAX_BANK_PITCHES {
             return Err(BankBuildError::TooLarge);
@@ -385,6 +386,7 @@ fn cluster_name(phones: &[crate::singer::phones::Phone]) -> String {
         .collect()
 }
 
+#[allow(clippy::too_many_lines)] // una pasada por unidad y esquema, lineal
 fn build_table(
     scheme: AliasScheme,
     own: &HashMap<String, u32>,

@@ -177,6 +177,7 @@ impl<B: VoiceBackend> Singer<B> {
 
     fn next_frame(&mut self) -> StereoFrame {
         if self.position >= SINGER_CONTROL_FRAMES {
+            self.articulator.set_bank_ready(self.backend.has_bank());
             let voice = self.articulator.next_frame();
             if self.articulator.is_sounding() || voice.level > 0.0 {
                 self.backend.render(&voice, &mut self.mono);

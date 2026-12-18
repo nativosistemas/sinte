@@ -25,7 +25,7 @@ pub struct FragmentPlayer {
     next_grain: f64,
     /// Tiempo de salida actual.
     t: u64,
-    ring: Box<[f32; RING]>,
+    ring: Box<[f32]>,
     gain: f32,
     gain_step: f32,
     gain_target: f32,
@@ -42,7 +42,7 @@ impl Default for FragmentPlayer {
             pos: 0.0,
             next_grain: 0.0,
             t: 0,
-            ring: Box::new([0.0; RING]),
+            ring: vec![0.0; RING].into_boxed_slice(),
             gain: 0.0,
             gain_step: 0.0,
             gain_target: 0.0,
@@ -277,7 +277,8 @@ fn u64_to_f64(v: u64) -> f64 {
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::indexing_slicing
+    clippy::indexing_slicing,
+    clippy::many_single_char_names
 )]
 mod tests {
     use super::*;

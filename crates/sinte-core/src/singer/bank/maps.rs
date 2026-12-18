@@ -61,15 +61,12 @@ fn symbols(phone: Phone, scheme: AliasScheme) -> &'static [(&'static str, bool)]
         P::P => &[("p", true)],
         P::T => &[("t", true)],
         P::K => &[("k", true)],
-        P::B => &[("b", true)],
-        P::D => &[("d", true)],
-        P::G => &[("g", true)],
         P::BetaA if es => &[("B", true), ("b", false)],
         P::DeltaA if es => &[("D", true), ("d", false)],
         P::GammaA if es => &[("G", true), ("g", false)],
-        P::BetaA => &[("b", true)],
-        P::DeltaA => &[("d", true)],
-        P::GammaA => &[("g", true)],
+        P::B | P::BetaA => &[("b", true)],
+        P::D | P::DeltaA => &[("d", true)],
+        P::G | P::GammaA => &[("g", true)],
         P::F => &[("f", true), ("h", false)],
         P::S => &[("s", true)],
         P::X if es => &[("x", true), ("h", false)],
@@ -122,6 +119,7 @@ fn push(list: &mut Vec<Candidate>, alias: String, exact: bool) {
 }
 
 /// Candidatos de una unidad en un esquema, en orden de preferencia.
+#[allow(clippy::too_many_lines)] // una rama por tipo de unidad, lineal
 pub fn candidates(scheme: AliasScheme, key: UnitKey) -> UnitCandidates {
     let mut out = UnitCandidates::default();
     match key {
@@ -271,25 +269,25 @@ fn onset(
 
 /// Esquema de un banco por sus alias (contracts/alias-maps.md, «Detección automática»).
 pub fn detect_scheme<'a>(aliases: impl IntoIterator<Item = &'a str>) -> AliasScheme {
-    let (mut vccv, mut vcv) = (0usize, 0usize);
+    let (mut dash_cv, mut vowel_cv) = (0usize, 0usize);
     for alias in aliases {
         let mut chars = alias.chars();
         let first = chars.next();
         let second = chars.next();
         if first == Some('-') && second.is_some_and(|c| c.is_ascii_alphabetic()) {
-            vccv += 1;
+            dash_cv += 1;
         }
         if let Some((p, rest)) = alias.split_once(' ')
             && matches!(p, "a" | "e" | "i" | "o" | "u")
             && rest.len() >= 2
             && rest.ends_with(['a', 'e', 'i', 'o', 'u'])
         {
-            vcv += 1;
+            vowel_cv += 1;
         }
     }
-    if vccv >= 20 && vccv >= vcv {
+    if dash_cv >= 20 && dash_cv >= vowel_cv {
         AliasScheme::EsVccv
-    } else if vcv >= 20 {
+    } else if vowel_cv >= 20 {
         AliasScheme::JaVcv
     } else {
         AliasScheme::Cv
@@ -413,8 +411,8 @@ mod tests {
             .collect();
         let vccv = vccv.iter().map(String::as_str).chain(["-ta"; 15]);
         assert_eq!(detect_scheme(vccv), AliasScheme::EsVccv);
-        let vcv = ["a ka", "a sa", "e ta", "o na", "u ma"].repeat(5);
-        assert_eq!(detect_scheme(vcv), AliasScheme::JaVcv);
+        let ja = ["a ka", "a sa", "e ta", "o na", "u ma"].repeat(5);
+        assert_eq!(detect_scheme(ja), AliasScheme::JaVcv);
         assert_eq!(detect_scheme(["ka", "sa"]), AliasScheme::Cv);
         assert_eq!(AliasScheme::from_key("ja-vcv"), Some(AliasScheme::JaVcv));
     }
