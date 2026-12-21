@@ -40,7 +40,7 @@ jobs:
       - name: Versión de wasm-bindgen fijada en Cargo.lock
         id: bindgen
         run: echo "version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' Cargo.lock)" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with: { tool: "wasm-bindgen@${{ steps.bindgen.outputs.version }}" }
       - run: scripts/build-web.sh target/web
       - name: El sitio solo usa rutas relativas (vive en /sinte/, no en la raíz del dominio)
