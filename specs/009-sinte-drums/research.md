@@ -138,8 +138,20 @@ Cada decisión: **Decisión** · **Por qué** · **Alternativas descartadas**.
 
 ## Dependencias nuevas
 
-Ninguna. Todo usa las del workspace (`rtrb`, `serde_json`, `clack-*`, `egui`, `hound`, `clap`).
-`cargo-deny` no cambia.
+En el producto, ninguna. Todo usa las del workspace (`rtrb`, `serde_json`, `clack-*`, `egui`, `hound`,
+`clap`). `cargo-deny` no cambia.
+
+Solo para tests (T077): **`allocation-counter` 0.8.1**, en `[dev-dependencies]` de `sinte-core` y
+`sinte-plugin`.
+
+- **Por qué**: el Principio I prohíbe reservar o liberar memoria en el hilo de audio, y contarlo exige un
+  asignador global propio, es decir, `unsafe`, que el Principio III prohíbe en nuestros crates. Este crate
+  lo encapsula: aquí solo se llama a `measure`, una función segura. Cuenta por hilo, así que los tests en
+  paralelo no se mezclan. `MIT/Apache-2.0`, sin dependencias, y no llega a ningún binario publicado.
+- **Límites**: sustituye el asignador de todo el binario de test, por eso cada test de reservas va en su
+  propio archivo de `tests/`. No detecta locks ni E/S.
+- **Alternativas**: un `GlobalAlloc` propio (exige `unsafe` y enmendar la constitución);
+  `assert_no_alloc` (aborta el proceso en vez de dar un recuento que se pueda comprobar con `assert_eq!`).
 
 ## Medición de rendimiento (T076, SC-904)
 

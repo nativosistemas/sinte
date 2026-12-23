@@ -12,6 +12,7 @@ rtrb.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+allocation-counter.workspace = true
 proptest.workspace = true
 criterion.workspace = true
 

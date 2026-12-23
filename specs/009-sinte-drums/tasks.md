@@ -266,7 +266,7 @@ de compás pasa al patrón 2 en el compás siguiente.
 ## Phase 11: Polish & Cross-Cutting
 
 - [x] T076 [P] Benchmark `crates/sinte-core/benches/drums.rs` (SC-904): 8 pistas disparando a la vez en bloques de 512 frames frente a `Engine` con 8 voces; anotar el resultado en `research.md`. Si es más caro, optimizar antes de cerrar la spec.
-- [ ] T077 [P] Test de reservas: extender el contador de reservas del test de proceso de la spec 008 a `DrumMachine::render` y al `process` de «Sinte Drums» (0 reservas, Principio I).
+- [x] T077 [P] Test de reservas: contador de reservas sobre `DrumMachine::render` (`crates/sinte-core/tests/drums_realtime.rs`) y sobre el `process` de «Sinte Drums» y «Sinte» (`crates/sinte-plugin/tests/realtime_alloc.rs`): 0 reservas, Principio I. *(La spec 008 no llegó a tener ese contador; se añade aquí con `allocation-counter`, ver `research.md`.)*
 - [ ] T078 [P] `make cov`: `sinte-core` ≥ 85 % de líneas con `drums` incluido; añadir tests donde falte.
 - [x] T079 [P] README (`README.md`): sección «Sinte Drums» (características, uso rápido, render, plugin) y fila de la spec 009 en la tabla de artefactos.
 - [ ] T080 Ejecutar entero [quickstart.md](quickstart.md) (pasos 1–5; smoke de la GUI fuera del sandbox) y dejar registrado el resultado en `specs/009-sinte-drums/quickstart.md`, con dos comprobaciones medidas:
