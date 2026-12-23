@@ -1,8 +1,8 @@
 //! Tests de contrato de «Sinte Sampler» con un anfitrión CLAP real en proceso (`clack-host`):
 //! los seis puntos de `specs/014-sinte-sampler/contracts/plugin.md` (T059).
 //!
-//! Punto 6 (sin reservas ni locks en `process`): el repositorio no tiene contador de reservas
-//! (un `GlobalAlloc` de prueba exige `unsafe`, Principio III; ver `wav_corpus.rs`). Se
+//! Punto 6 (sin reservas ni locks en `process`): aquí no se cuentan reservas (el contador de
+//! `realtime_alloc.rs` cubre «Sinte» y «Sinte Drums», todavía no el sampler). Se
 //! comprueba lo observable: con 50 swaps pedidos durante el render el proceso no falla, la
 //! salida sigue acotada y el último sample suena. Que el audio nunca suelte un sample lo
 //! cubren los tests del motor y del cargador (cola de retiro, `retired_samples_are_released_by_the_loader`).

@@ -3,8 +3,8 @@
 //! Los archivos pequeños están versionados en `tests/fixtures/wav/`; los de límite se generan en
 //! un `tempdir`.
 //!
-//! Reserva acotada (T030): el repositorio no tiene contador de reservas (un `GlobalAlloc` de
-//! prueba exige `unsafe`, que el Principio III prohíbe). Se comprueba con un lector que cuenta los
+//! Reserva acotada (T030): aquí no se usa un contador de reservas (un `GlobalAlloc` propio
+//! exige `unsafe`, que el Principio III prohíbe). Se comprueba con un lector que cuenta los
 //! bytes leídos: el rechazo llega antes de leer los datos y, por tanto, antes de la única reserva
 //! (`Vec::with_capacity` en `read_samples`), que solo ocurre con datos que caben en el archivo.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]

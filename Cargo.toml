@@ -24,6 +24,8 @@ sinte-core = { path = "crates/sinte-core" }
 sinte-audio = { path = "crates/sinte-audio" }
 sinte-gui = { path = "crates/sinte-gui", default-features = false }
 sinte-preset = { path = "crates/sinte-preset" }
+# Solo tests: contador de reservas del Principio I (spec 009, T077).
+allocation-counter = "0.8.1"
 anyhow = "1.0.105"
 assert_cmd = "2.2.2"
 clack-extensions = "0.2.0"
