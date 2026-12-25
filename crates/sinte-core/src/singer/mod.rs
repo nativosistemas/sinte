@@ -6,6 +6,7 @@
 
 pub mod articulator;
 pub mod backend;
+pub mod bank;
 pub mod engine;
 pub mod formant;
 pub mod g2p;
@@ -20,6 +21,9 @@ pub mod timing;
 
 pub use articulator::{Articulator, SungNote};
 pub use backend::{VoiceBackend, VoiceFrame};
+pub use bank::{
+    AliasScheme, BankParts, BankSender, DualBackend, EngineChoice, FragmentSpec, Mark, VoiceBank,
+};
 pub use engine::Singer;
 pub use formant::FormantBackend;
 pub use link::{LyricCommand, LyricLink, LyricSender, LyricSheet, lyric_link};

@@ -1,7 +1,7 @@
 //! Modo en vivo de `sinte-voz`: estado compartido, letra, motor, audio, MIDI y panel.
 
 use super::cli::SingerPlayArgs;
-use super::render::resolve_preset;
+use super::render::{apply_bank_args, load_preset_bank, resolve_preset};
 use crate::run::{try_audio_with, try_midi};
 use anyhow::anyhow;
 use sinte_audio::{spawn_monitor, start_output_with};
@@ -9,7 +9,7 @@ use sinte_core::constants::EVENT_QUEUE_CAPACITY;
 use sinte_core::singer::{Singer, SingerShared, lyric_link};
 use sinte_core::{EngineMetrics, ParamSource, event_queue};
 use sinte_gui::singer::SingerContext;
-use sinte_preset::singer::singer_library;
+use sinte_preset::singer::{SingerPreset, singer_library};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,9 +20,19 @@ use std::time::Duration;
 pub fn play(args: &SingerPlayArgs) -> anyhow::Result<()> {
     let metrics = Arc::new(EngineMetrics::new());
     let shared = Arc::new(SingerShared::new(Arc::clone(&metrics)));
-    if let Some(reference) = &args.preset {
-        resolve_preset(reference)?.apply(&shared.params);
-    }
+    let mut preset = match &args.preset {
+        Some(reference) => resolve_preset(reference)?,
+        None => SingerPreset::from_store("", &shared.params),
+    };
+    apply_bank_args(&mut preset, &args.bank);
+    preset.apply(&shared.params);
+    // El banco se lee antes de abrir el audio (no-RT) y la voz arranca con él.
+    let bank = load_preset_bank(&preset)?.map(|(bank, report)| {
+        for warning in super::render::bank_warnings(&report) {
+            eprintln!("aviso: {warning}");
+        }
+        bank
+    });
     let (gui_tx, gui_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
     let (midi_tx, midi_rx) = event_queue(EVENT_QUEUE_CAPACITY, Arc::clone(&metrics));
     let (lyric_tx, lyric_rx) = std::sync::mpsc::channel();
@@ -38,6 +48,7 @@ pub fn play(args: &SingerPlayArgs) -> anyhow::Result<()> {
                 let _ = lyric_tx.send(sender);
                 let mut singer: Singer = Singer::new(sample_rate, Arc::clone(&shared), link);
                 singer.set_params_immediate(&shared.snapshot());
+                singer.set_bank_immediate(bank.clone());
                 singer
             })
         })

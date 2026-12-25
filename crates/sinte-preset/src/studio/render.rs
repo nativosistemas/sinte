@@ -5,8 +5,9 @@
 //! versión web (spec 018, que descarga el WAV): por eso no abre archivos, solo escribe en
 //! cualquier `Write + Seek`.
 
-use super::Project;
+use super::{Project, Sound};
 use crate::sampler::loader::{LoadOrigin, SampleLoader};
+use crate::singer::bank::load_bank_shared;
 use sinte_core::constants::{STUDIO_RENDER_SEED, TICKS_PER_BEAT};
 use sinte_core::drums::sequencer::frames_until_ceil;
 use sinte_core::studio::time::frames_per_beat;
@@ -102,6 +103,28 @@ fn load_samples(
     }
 }
 
+/// Carga el banco de cada pista VOZ que lo nombra (spec 023). Un banco que no se encuentra o
+/// se rechaza deja la pista con formantes y lo avisa (`studio_bank_missing`); el render sigue.
+/// En el navegador no hay carpetas: allí los bancos llegan por `.zip` (spec 023, US4).
+fn load_banks(project: &Project, engine: &mut StudioEngine) {
+    for (i, track) in project.tracks.iter().enumerate() {
+        let (Some(index), Sound::Singer(preset)) = (TrackIndex::new(i), &track.sound) else {
+            continue;
+        };
+        let Some(bank) = &preset.bank else {
+            continue;
+        };
+        match load_bank_shared(&bank.resolve(None), bank.scheme, "project") {
+            Ok(loaded) => engine.set_bank_immediate(index, Some(loaded.bank)),
+            Err(e) => tracing::warn!(
+                event = "studio_bank_missing",
+                track = index.number(),
+                error = %e,
+            ),
+        }
+    }
+}
+
 /// Renderiza `total_frames` del proyecto en bloques de `block.len()` frames y entrega cada
 /// bloque a `sink`. `loaders` son los cargadores del estudio, si los hay: su sample actual se
 /// reutiliza en vez de releerlo (en el navegador es la única copia). Devuelve los frames.
@@ -134,6 +157,7 @@ pub fn render_project<E>(
     engine.set_metronome_enabled(false);
     engine.set_params_immediate(&shared.snapshot());
     load_samples(project, &mut engine, loaders);
+    load_banks(project, &mut engine);
     shared.request_play(true);
     let mut written = 0;
     while written < total_frames {

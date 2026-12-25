@@ -1,6 +1,7 @@
 //! Contrato entre la articulación y el motor de sonido (research R2). La spec 022 tiene un solo
 //! motor, el de formantes; la spec 023 puede sumar un banco de voz grabado.
 
+use super::bank::{EngineChoice, UnitCue};
 use super::phones::{Phone, PhonePart};
 use crate::frame::SampleRate;
 
@@ -28,6 +29,14 @@ pub struct VoiceFrame {
     pub tension: f32,
     /// Escala de los formantes (`1 + FORMANT`, 0,5..=1,5).
     pub formant_scale: f32,
+    /// Próximas unidades para el motor de banco (spec 023; el de formantes las ignora).
+    pub units: [Option<UnitCue>; 2],
+    /// Frame absoluto del comienzo del bloque.
+    pub now: u64,
+    /// Frame del Note Off programado, si se conoce.
+    pub release_at: Option<u64>,
+    /// Motor elegido con ENGINE.
+    pub engine: EngineChoice,
 }
 
 impl VoiceFrame {
@@ -42,6 +51,10 @@ impl VoiceFrame {
         breath: 0.0,
         tension: 0.5,
         formant_scale: 1.0,
+        units: [None, None],
+        now: 0,
+        release_at: None,
+        engine: EngineChoice::Formant,
     };
 }
 
@@ -59,4 +72,10 @@ pub trait VoiceBackend: Send {
     fn reset(&mut self, seed: u64);
     /// Llena `out` (mono) siguiendo `frame`. `out.len() ≤ SINGER_CONTROL_FRAMES`.
     fn render(&mut self, frame: &VoiceFrame, out: &mut [f32]);
+    /// Olvida lo que tenía programado (la agenda de la voz se vació). Por defecto, nada.
+    fn cancel_pending(&mut self) {}
+    /// `true` si el motor canta con un banco (la articulación adelanta los ataques). Por defecto, no.
+    fn has_bank(&self) -> bool {
+        false
+    }
 }

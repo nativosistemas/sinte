@@ -3,7 +3,7 @@
 
 use crate::cli::{LogFormat, LogLevel, PlayArgs, sample_rate, tail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use sinte_core::singer::Dialect;
+use sinte_core::singer::{AliasScheme, Dialect, EngineChoice};
 use std::path::PathBuf;
 
 /// Voz cantada: canta una letra en español sobre una melodía.
@@ -38,6 +38,79 @@ pub enum SingerCommand {
     Presets,
     /// Lista dispositivos de salida de audio y puertos MIDI de entrada.
     Devices,
+    /// Bancos de voz grabados (spec 023).
+    #[command(subcommand)]
+    Banco(BancoCommand),
+}
+
+/// Subcomandos de `banco`.
+#[derive(Debug, Subcommand)]
+pub enum BancoCommand {
+    /// Informe de un banco: esquema, fragmentos, fonemas cubiertos, avisos y atribución.
+    Info(BancoInfoArgs),
+}
+
+/// Argumentos de `banco info`.
+#[derive(Debug, Clone, Args)]
+pub struct BancoInfoArgs {
+    /// Carpeta del banco (con su `oto.ini`).
+    pub folder: PathBuf,
+    /// Mapa de alias (por defecto, se detecta).
+    #[arg(long, value_enum)]
+    pub scheme: Option<SchemeArg>,
+}
+
+/// Motor de la voz en la línea de comandos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum EngineArg {
+    /// Síntesis de formantes (spec 022).
+    Formantes,
+    /// Voz grabada de un banco (spec 023).
+    Banco,
+}
+
+impl From<EngineArg> for EngineChoice {
+    fn from(e: EngineArg) -> Self {
+        match e {
+            EngineArg::Formantes => Self::Formant,
+            EngineArg::Banco => Self::Bank,
+        }
+    }
+}
+
+/// Mapa de alias en la línea de comandos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SchemeArg {
+    /// Español VCCV (`-ka`, `ka`, `a k`).
+    EsVccv,
+    /// Japonés VCV (`a か`, `- か`).
+    JaVcv,
+    /// CV simple.
+    Cv,
+}
+
+impl From<SchemeArg> for AliasScheme {
+    fn from(s: SchemeArg) -> Self {
+        match s {
+            SchemeArg::EsVccv => Self::EsVccv,
+            SchemeArg::JaVcv => Self::JaVcv,
+            SchemeArg::Cv => Self::Cv,
+        }
+    }
+}
+
+/// Opciones del banco comunes a `render` y `play`.
+#[derive(Debug, Clone, Default, Args)]
+pub struct BankArgs {
+    /// Carpeta de un banco de voz: canta con él (pone ENGINE en banco salvo `--engine`).
+    #[arg(long)]
+    pub bank: Option<PathBuf>,
+    /// Motor de la voz.
+    #[arg(long, value_enum)]
+    pub engine: Option<EngineArg>,
+    /// Mapa de alias del banco (por defecto, se detecta).
+    #[arg(long, value_enum)]
+    pub scheme: Option<SchemeArg>,
 }
 
 impl SingerCommand {
@@ -49,6 +122,7 @@ impl SingerCommand {
             Self::Phonemes(_) => "phonemes",
             Self::Presets => "presets",
             Self::Devices => "devices",
+            Self::Banco(_) => "banco",
         }
     }
 }
@@ -83,6 +157,9 @@ pub struct SingerPlayArgs {
     /// Letra inicial.
     #[arg(long)]
     pub lyric: Option<String>,
+    /// Banco, motor y mapa de alias.
+    #[command(flatten)]
+    pub bank: BankArgs,
 }
 
 /// Argumentos de `render`.
@@ -107,6 +184,9 @@ pub struct SingerRenderArgs {
     /// Sobrescribe la salida si existe.
     #[arg(long)]
     pub force: bool,
+    /// Banco, motor y mapa de alias.
+    #[command(flatten)]
+    pub bank: BankArgs,
 }
 
 /// Argumentos de `phonemes`.

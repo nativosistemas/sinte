@@ -261,6 +261,7 @@ impl SingerApp {
         {
             let _ = sender.reset();
         }
+        panels::show_engine(ui, layout, &self.ctx.shared.params);
         let color = if self.lyric.is_error() {
             ERROR
         } else if self.lyric.warnings {
@@ -332,7 +333,11 @@ mod tests {
             (HEADER, crate::preset_bar::hit_rects()),
             (
                 LYRIC,
-                vec![("lyric", LYRIC_INPUT.hit_rect()), ("reset", RESET_BUTTON)],
+                vec![
+                    ("lyric", LYRIC_INPUT.hit_rect()),
+                    ("reset", RESET_BUTTON),
+                    panels::engine_hit(),
+                ],
             ),
             (KEYBOARD, SINGER_PAD.hit_rects()),
         ];

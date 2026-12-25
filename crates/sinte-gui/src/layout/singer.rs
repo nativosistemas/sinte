@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! HEADER ──────────────────────────────────────────────────────────────
-//! LETRA (campo de letra con la sílaba actual · RESET)
+//! LETRA (campo de letra con la sílaba actual · RESET · MOTOR y BANCO, spec 023)
 //! FUENTE            │ TRACTO          │ EXPRESIÓN
 //! AMP                         │ OUTPUT
 //! EFFECTS (CHORUS · DELAY · REVERB)
@@ -76,22 +76,27 @@ pub const MODULES: [(&str, DesignRect); 9] = [
 
 const LYRIC_TOP: f32 = LYRIC.y + TITLE_H + 4.0;
 const RESET_W: f32 = 72.0;
+const BANK_W: f32 = 240.0;
+const BANK_X: f32 = LYRIC.x + LYRIC.w - MARGIN - BANK_W;
+const RESET_X: f32 = BANK_X - MARGIN - RESET_W;
 /// Campo de la letra (edición arriba, sílabas abajo).
 pub const LYRIC_FIELD: DesignRect = DesignRect::new(
     LYRIC.x + MARGIN,
     LYRIC_TOP,
-    LYRIC.w - 3.0 * MARGIN - RESET_W,
+    RESET_X - MARGIN - (LYRIC.x + MARGIN),
     LYRIC.y + LYRIC.h - MARGIN - LYRIC_TOP,
 );
 /// Botón RESET (vuelve a la primera sílaba).
-pub const RESET_BUTTON: DesignRect = DesignRect::new(
-    LYRIC.x + LYRIC.w - MARGIN - RESET_W,
-    LYRIC_TOP,
-    RESET_W,
-    CONTROL_H,
-);
+pub const RESET_BUTTON: DesignRect = DesignRect::new(RESET_X, LYRIC_TOP, RESET_W, CONTROL_H);
 /// Ancla (derecha, arriba) del estado de la letra (sílabas, avisos o error).
-pub const LYRIC_STATUS_POS: (f32, f32) = (LYRIC.x + LYRIC.w - MARGIN, LYRIC_TOP + CONTROL_H + GAP);
+pub const LYRIC_STATUS_POS: (f32, f32) = (RESET_X + RESET_W, LYRIC_TOP + CONTROL_H + GAP);
+/// Elección del motor (ENGINE: FORMANTES · BANCO, spec 023).
+pub const ENGINE_CHOICE: DesignRect = DesignRect::new(BANK_X, LYRIC_TOP, BANK_W, CONTROL_H);
+/// Botón BANCO… (elige la carpeta del banco de voz).
+pub const BANK_BUTTON: DesignRect =
+    DesignRect::new(BANK_X, LYRIC_TOP + CONTROL_H + GAP, BANK_W, CONTROL_H);
+/// Ancla (izquierda, arriba) del estado del banco (nombre, esquema o error).
+pub const BANK_STATUS_POS: (f32, f32) = (BANK_X, LYRIC_TOP + 2.0 * (CONTROL_H + GAP));
 
 // --- celdas de parámetros ---
 
@@ -134,6 +139,7 @@ pub fn param_cell(id: SingerParamId) -> DesignRect {
     let amp_x = AMP.x + GAP;
     let amp_w = AMP.w - 2.0 * GAP;
     match id {
+        P::Engine => ENGINE_CHOICE,
         P::Tension => cell(src_x, src_knobs_w, knob_y(SOURCE), 0, 2),
         P::Breath => cell(src_x, src_knobs_w, knob_y(SOURCE), 1, 2),
         P::Vowel => segmented(src_x + src_knobs_w + GAP, knob_y(SOURCE), VOWEL_W),
@@ -168,6 +174,7 @@ pub fn param_cell(id: SingerParamId) -> DesignRect {
 pub const fn module_of(id: SingerParamId) -> DesignRect {
     use SingerParamId as P;
     match id {
+        P::Engine => LYRIC,
         P::Tension | P::Breath | P::Vowel => SOURCE,
         P::Formant | P::Dialect => TRACT,
         P::Vibrato | P::VibRate | P::VibDelay | P::Portamento | P::VelSens => EXPRESSION,
@@ -228,6 +235,11 @@ mod tests {
         assert!(LYRIC.contains_rect(&LYRIC_FIELD));
         assert!(LYRIC.contains_rect(&RESET_BUTTON));
         assert!(!LYRIC_FIELD.intersects(&RESET_BUTTON));
+        for rect in [ENGINE_CHOICE, BANK_BUTTON] {
+            assert!(LYRIC.contains_rect(&rect));
+            assert!(!rect.intersects(&RESET_BUTTON) && !rect.intersects(&LYRIC_FIELD));
+        }
+        assert!(BANK_STATUS_POS.1 + 12.0 <= LYRIC.bottom());
         const { assert!(LYRIC_FIELD.h >= 60.0) };
         assert!(OUTPUT.contains_rect(&METER));
     }

@@ -1,0 +1,313 @@
+{
+  "format": "sinte-voz-score",
+  "version": 1,
+  "name": "Escucha con banco - palabras",
+  "tempo": 90,
+  "sound": {
+    "preset": "Init"
+  },
+  "dialect": "rioplatense",
+  "lyric": "fuego taza moto jarra loma nota queso tema casa pico hilo cero gato lupa mano dedo silla luna lima beso vela cubo tubo cine mesa perro bala pelo llama zorro",
+  "notes": [
+    {
+      "note": 60,
+      "start": 0.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 0.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 2.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 2.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 4.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 4.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 6.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 6.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 8.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 8.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 10.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 10.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 12.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 12.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 14.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 14.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 16.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 16.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 18.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 18.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 20.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 20.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 22.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 22.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 24.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 24.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 26.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 26.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 28.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 28.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 30.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 30.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 32.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 32.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 34.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 34.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 36.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 36.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 38.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 38.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 40.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 40.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 42.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 42.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 44.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 44.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 46.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 46.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 48.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 48.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 50.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 50.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 52.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 52.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 54.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 54.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 56.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 56.5,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 58.0,
+      "length": 0.5
+    },
+    {
+      "note": 60,
+      "start": 58.5,
+      "length": 0.5
+    }
+  ]
+}
